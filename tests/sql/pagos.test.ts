@@ -60,12 +60,9 @@ test("dos avisos simultáneos del mismo pago dejan una sola compra pagada", asyn
   const rut = rutNuevo();
   const compra = await compraOnline(base.pool, { rut });
   const pago = idPago();
-  const resultados = await Promise.allSettled([pagar(base.pool, compra, pago), pagar(base.pool, compra, pago)]);
-  // Uno gana; el otro ve el pago ya registrado o choca con el índice único de mp_payment_id
-  // (el webhook responde 500 y Mercado Pago reintenta, y ahí sale "duplicado").
-  const ok = resultados.filter((r) => r.status === "fulfilled").map((r) => (r as PromiseFulfilledResult<{ resultado: string }>).value.resultado);
-  assert.ok(ok.includes("nuevo"));
-  assert.ok(!ok.includes("extra"));
+  const resultados = await Promise.all([pagar(base.pool, compra, pago), pagar(base.pool, compra, pago)]);
+  const estados = resultados.map((r) => r.resultado).sort();
+  assert.deepEqual(estados, ["duplicado", "nuevo"]);
   assert.equal((await resumen(base.pool, await alumnoDe(base.pool, rut))).pagadas, 1);
 });
 
@@ -91,8 +88,12 @@ test("un pago con otro correo deja el QR retenido; con el autorizado, no", async
   const retenido = Object.fromEntries(rows.map((r) => [r.id, r.qr_retenido]));
   assert.equal(retenido[ajena], true);
   assert.equal(retenido[propia], false);
-  // El pago retenido igual cuenta: el dinero ya se cobró
-  assert.equal((await resumen(base.pool, await alumnoDe(base.pool, rut))).pagadas, 3);
+  // La compra retenida NO suma al saldo utilizable en puerta hasta que el admin la libere
+  const alumnoId = await alumnoDe(base.pool, rut);
+  assert.equal((await resumen(base.pool, alumnoId)).pagadas, 2);
+  // Al liberarla, pasa a sumar de inmediato
+  await base.pool.query("update compras set qr_retenido = false where id = $1", [ajena]);
+  assert.equal((await resumen(base.pool, alumnoId)).pagadas, 3);
 });
 
 test("dos primeros pagos simultáneos con correos distintos autorizan solo uno", async () => {
@@ -157,4 +158,60 @@ test("cobro POS: al aprobarse marca el ingreso y un segundo pago no crea una com
   const r = await resumen(base.pool, alumno);
   assert.equal(r.presenciales, 3);
   assert.equal(r.ingresados, 3);
+});
+
+// ---------- Endurecimiento (migración 0013) ----------
+
+test("una compra impaga no fija el nombre/curso del alumno: prevalece la primera compra pagada", async () => {
+  const rut = rutNuevo();
+  await base.pool.query(
+    "select crear_compra($1, 'Nombre Falso', '7º Básico A', 1, 1000, 'Tercero', 'falso@ejemplo.cl', '', 0, 30)", [rut],
+  );
+  const { rows: real } = await base.pool.query(
+    "select crear_compra($1, 'María González', '2º Medio B HC', 1, 1000, 'Apoderada', 'real@ejemplo.cl', '', 0, 30) as id", [rut],
+  );
+  await pagar(base.pool, real[0].id);
+  const { rows: alumno } = await base.pool.query("select nombre, curso from alumnos where rut = $1", [rut]);
+  assert.deepEqual(alumno[0], { nombre: "María González", curso: "2º Medio B HC" });
+
+  // Una segunda compra pagada posterior conserva el nombre ya confirmado
+  const { rows: segunda } = await base.pool.query(
+    "select crear_compra($1, 'Otro Nombre', '3º Medio A TP', 1, 1000, 'Apoderada', 'real@ejemplo.cl', '', 0, 30) as id", [rut],
+  );
+  await pagar(base.pool, segunda[0].id);
+  const { rows: despues } = await base.pool.query("select nombre, curso from alumnos where rut = $1", [rut]);
+  assert.deepEqual(despues[0], { nombre: "María González", curso: "2º Medio B HC" });
+});
+
+test("si ya existe una venta presencial sin correo, una compra online posterior queda retenida", async () => {
+  const rut = rutNuevo();
+  await ventaPresencial(randomUUID(), rut, 2, false);
+  const online = await compraOnline(base.pool, { rut, email: "extrano@ejemplo.cl" });
+  await pagar(base.pool, online);
+  const { rows } = await base.pool.query("select qr_retenido from compras where id = $1", [online]);
+  assert.equal(rows[0].qr_retenido, true);
+  const alumnoId = await alumnoDe(base.pool, rut);
+  const { rows: aut } = await base.pool.query("select email from correos_autorizados where alumno_id = $1", [alumnoId]);
+  assert.equal(aut.length, 0);
+  // El QR sigue teniendo solo las 2 presenciales, no la retenida
+  const r = await resumen(base.pool, alumnoId);
+  assert.equal(r.presenciales, 2);
+  assert.equal(r.pagadas, 0);
+});
+
+test("un pago nuevo sobre una compra reembolsada crea fila extra sin sobrescribir el reembolso", async () => {
+  const rut = rutNuevo();
+  const { compraId, paymentId } = await compraPagada(base.pool, { rut, email: "f@ejemplo.cl", cantidad: 2 });
+  await base.pool.query("select * from registrar_reembolso($1, 'refunded', 'nuevo-token-reemb')", [paymentId]);
+
+  const pagoNuevo = idPago();
+  const extra = await pagar(base.pool, compraId, pagoNuevo);
+  assert.equal(extra.resultado, "extra");
+  assert.notEqual(extra.compra_id, compraId);
+
+  const { rows: orig } = await base.pool.query("select estado, mp_payment_id from compras where id = $1", [compraId]);
+  assert.deepEqual(orig[0], { estado: "reembolsado", mp_payment_id: paymentId });
+
+  const { rows: nueva } = await base.pool.query("select estado, mp_payment_id, origen_id from compras where id = $1", [extra.compra_id]);
+  assert.deepEqual(nueva[0], { estado: "pagado", mp_payment_id: pagoNuevo, origen_id: compraId });
 });

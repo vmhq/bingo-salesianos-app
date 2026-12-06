@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { correosAutorizados, db, resumenPorId } from "@/lib/db";
-import { correoVigente, esPrimeraCompraPagada } from "@/lib/correo";
+import { correoVigente, qrVisibleEnRetorno } from "@/lib/correo";
 import { formatearRut } from "@/lib/rut";
-import { conciliarCompra, obtenerCompra, procesarPaymentId } from "@/lib/pagos";
+import { conciliarCompra, obtenerCompra, procesarPaymentDeCompra } from "@/lib/pagos";
+import { enCloudflareWorkers, ipDesdeCabeceras } from "@/lib/plataforma";
+import { permitirPeticion } from "@/lib/proteccion";
 import Refrescar from "../../Refrescar";
 
 export const dynamic = "force-dynamic";
@@ -21,29 +24,35 @@ export default async function CompraPage({
   let compra = await obtenerCompra(id);
   if (!compra) notFound();
 
-  // Respaldo: si el webhook aún no llegó, consultamos directamente a Mercado Pago
+  // Respaldo: si el webhook aún no llegó, consultamos directamente a Mercado Pago (con límite de tasa)
   if (compra.estado === "pendiente") {
-    try {
-      const pid = sp.payment_id || sp.collection_id;
-      if (pid && /^\d+$/.test(pid)) await procesarPaymentId(pid, "retorno");
-      else await conciliarCompra(compra.id, "retorno");
-    } catch (e) {
-      console.error("conciliar retorno", e);
+    const ip = ipDesdeCabeceras(await headers(), enCloudflareWorkers());
+    const puedeConsultar =
+      (await permitirPeticion(`retorno:${compra.id}`, 6, 1)) &&
+      (await permitirPeticion(`retorno-ip:${ip}`, 20, 1));
+    if (puedeConsultar) {
+      try {
+        const pid = sp.payment_id || sp.collection_id;
+        if (pid && /^\d+$/.test(pid)) await procesarPaymentDeCompra(pid, compra.id, "retorno");
+        else await conciliarCompra(compra.id, "retorno");
+      } catch (e) {
+        console.error("conciliar retorno", e);
+      }
+      compra = (await obtenerCompra(id))!;
     }
-    compra = (await obtenerCompra(id))!;
   }
 
   const alumno = await resumenPorId(compra.alumno_id);
   // La página siempre muestra el QR vigente: solo se entrega mientras el correo de la compra siga autorizado
   const sinAcceso = !!alumno && !correoVigente(compra.comprador_email, await correosAutorizados(alumno.id));
-  // El QR cubre todas las entradas del RUT: en pantalla solo se muestra a quien hizo la primera compra pagada.
-  // En las siguientes va solo por correo (conocer el correo autorizado no basta para obtenerlo).
+  // El QR cubre todas las entradas del RUT: en pantalla solo se muestra a quien hizo la primera compra pagada
+  // y dentro de los primeros 30 minutos tras pagar. Después va solo por correo.
   let qrEnPantalla = false;
   if (alumno && compra.estado === "pagado") {
     const { data: pagadas, error } = await db()
       .from("compras").select("id, pagado_at").eq("alumno_id", alumno.id).eq("estado", "pagado");
     if (error) console.error("compra: pagadas del alumno", error);
-    else qrEnPantalla = esPrimeraCompraPagada(compra, pagadas || []);
+    else qrEnPantalla = qrVisibleEnRetorno(compra, pagadas || []);
   }
   const fallo = sp.status === "rejected" || sp.status === "failure" || sp.collection_status === "rejected";
 
@@ -74,7 +83,7 @@ export default async function CompraPage({
             Esta compra: <strong>{compra.cantidad}</strong> entrada(s).
           </p>
           <p>
-            Este RUT ya tenía entradas, así que por seguridad el QR <strong>solo se envía por correo</strong> a{" "}
+            Por seguridad, el código QR <strong>se envía por correo</strong> a{" "}
             <strong>{compra.comprador_email}</strong> 📩
           </p>
           <p className="muted">Si no llega, revisa spam o usa "Reenviar mi QR".</p>

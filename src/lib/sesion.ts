@@ -25,10 +25,20 @@ export async function versionSesion(forzar = false): Promise<number> {
   return version;
 }
 
+export async function origenValido(): Promise<boolean> {
+  const h = await headers();
+  return origenConfiable(
+    h.get("origin"),
+    h.get("host"),
+    config.baseUrl,
+    h.get("sec-fetch-site"),
+    h.get("sec-fetch-mode"),
+  );
+}
+
 export async function rolActual(): Promise<Rol | null> {
   // Una petición enviada desde otro sitio (incluidos otros subdominios) no usa la sesión: ver origen.ts
-  const h = await headers();
-  if (!origenConfiable(h.get("origin"), h.get("host"), config.baseUrl)) return null;
+  if (!(await origenValido())) return null;
   const c = await cookies();
   const s = verificarSesion(c.get(COOKIE)?.value, config.sessionSecret());
   if (!s || (s.rol !== "staff" && s.rol !== "admin")) return null;

@@ -19,8 +19,10 @@ export function motivoNoReembolsable(c: Pick<CompraReembolso, "estado" | "medio_
 /** Aviso si, sin esta compra, lo ya entregado o ingresado superaría lo que queda pagado (null si no). */
 export function avisoEntradasUsadas(
   alumno: { pagadas: number; presenciales: number; entregadas: number; ingresados: number },
-  c: Pick<CompraReembolso, "tipo_entrada" | "cantidad">,
+  c: Pick<CompraReembolso, "tipo_entrada" | "cantidad"> & { qr_retenido?: boolean },
 ): string | null {
+  // Una compra retenida no sumaba al saldo utilizable en puerta, así que reembolsarla no reduce entradas activas
+  if (c.qr_retenido) return null;
   const cartones = alumno.pagadas - (c.tipo_entrada === "carton" ? c.cantidad : 0);
   const presenciales = alumno.presenciales - (c.tipo_entrada === "ingreso" ? c.cantidad : 0);
   if (alumno.entregadas <= cartones && alumno.ingresados <= cartones * 2 + presenciales) return null;

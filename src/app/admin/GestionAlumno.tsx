@@ -136,7 +136,10 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
                 {c}{" "}
                 <button
                   className="btn sec pequeno" disabled={cargando}
-                  onClick={() => accion({ accion: "quitar_correo", email: c }, `¿Quitar ${c}? Ya no recibirá el QR de este RUT.`)}
+                  onClick={() => accion(
+                    { accion: "quitar_correo", email: c },
+                    `¿Quitar ${c}? Sus compras quedarán retenidas, el QR anterior dejará de servir y se enviará un QR nuevo a los correos autorizados que queden.`,
+                  )}
                 >Quitar</button>
               </li>
             ))}
@@ -170,7 +173,7 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
                 ))}
               </ul>
               <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.85rem" }}>
-                Si no es de la familia, reembolsa el pago: la compra se anulará.
+                Las compras retenidas no suman cartones ni ingresos en la puerta hasta que las autorices. Si no es de la familia, reembolsa el pago.
               </p>
             </div>
           )}

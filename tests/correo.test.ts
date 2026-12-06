@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { correoVigente, datosReenvio, esPrimeraCompraPagada } from "../src/lib/correo.ts";
+import { correoVigente, datosReenvio, esPrimeraCompraPagada, qrVisibleEnRetorno, VENTANA_QR_RETORNO_MIN } from "../src/lib/correo.ts";
 
 test("un correo quitado o ausente deja de estar vigente", () => {
   assert.equal(correoVigente("a@b.cl", ["a@b.cl", "c@d.cl"]), true);
@@ -28,4 +28,14 @@ test("datosReenvio funciona tanto con compra propia como para correo autorizado 
     { compradorNombre: "Ana", cantidadCompra: 2, tipo: "carton" },
   );
   assert.deepEqual(datosReenvio(undefined), { compradorNombre: "", cantidadCompra: 0 });
+});
+
+test("qrVisibleEnRetorno solo muestra el QR dentro de la ventana tras pagar la primera compra", () => {
+  const t0 = Date.parse("2027-01-01T10:00:00Z");
+  const a = { id: "a", pagado_at: new Date(t0).toISOString() };
+  const b = { id: "b", pagado_at: new Date(t0 + 60_000).toISOString() };
+  assert.equal(qrVisibleEnRetorno(a, [a], t0 + 5 * 60_000), true);
+  assert.equal(qrVisibleEnRetorno(a, [a], t0 + VENTANA_QR_RETORNO_MIN * 60_000), true);
+  assert.equal(qrVisibleEnRetorno(a, [a], t0 + (VENTANA_QR_RETORNO_MIN + 1) * 60_000), false);
+  assert.equal(qrVisibleEnRetorno(b, [a, b], t0 + 2 * 60_000), false);
 });

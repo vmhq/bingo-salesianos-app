@@ -4,6 +4,7 @@ import { db, registrarEvento } from "@/lib/db";
 import { validarFirmaMP } from "@/lib/firma";
 import { procesarPaymentId } from "@/lib/pagos";
 import { obtenerOrden, procesarOrden } from "@/lib/point";
+import { ipCliente, permitirPeticion } from "@/lib/proteccion";
 
 export const dynamic = "force-dynamic";
 
@@ -53,21 +54,27 @@ export async function POST(req: Request) {
     const valida = validarFirmaMP({ ...firma, toleranciaSeg: TOLERANCIA_FIRMA_SEG });
     if (!valida) {
       const vencida = validarFirmaMP(firma); // auténtica pero demasiado antigua
-      // Si el pago ya está registrado, es un aviso duplicado: se responde 200 sin alarma.
-      const { data: existente } = await db()
-        .from("compras").select("id").eq("estado", "pagado")
-        .or(tipo === "order" ? `mp_order_id.eq.${dataId.replace(/[^\w-]/g, "")}` : `mp_payment_id.eq.${dataId.replace(/[^\w-]/g, "")}`)
-        .maybeSingle();
-      if (existente) return NextResponse.json({ ok: true, resultado: "ya_registrado" });
+      // Solo ante una firma auténtica pero antigua, si la compra ya llegó a un estado terminal
+      // (reembolsado), se responde 200 sin alarma. Jamás se consulta la BD con una firma inválida
+      // (evita oráculo de pagos) ni se silencia una compra 'pagado' (podría ser un aviso tardío de reembolso).
+      if (vencida) {
+        const columna = tipo === "order" ? "mp_order_id" : "mp_payment_id";
+        const { data: existente } = await db()
+          .from("compras").select("id").eq("estado", "reembolsado").eq(columna, dataId).maybeSingle();
+        if (existente) return NextResponse.json({ ok: true, resultado: "ya_registrado" });
+      }
 
-      // Diagnóstico (sin datos secretos) para entender el origen del aviso
-      await registrarEvento("webhook", dataId, vencida ? "firma_vencida" : "firma_invalida", {
-        tiene_firma: !!req.headers.get("x-signature"),
-        tiene_request_id: !!req.headers.get("x-request-id"),
-        query: [...url.searchParams.keys()],
-        tipo,
-        user_agent: req.headers.get("user-agent")?.slice(0, 80) || null,
-      });
+      // Diagnóstico (sin datos secretos), limitado por IP para evitar inundar eventos_pago y tapar alertas reales
+      const ip = ipCliente(req);
+      if (await permitirPeticion(`webhook-invalido:${ip}`, 10, 15)) {
+        await registrarEvento("webhook", dataId, vencida ? "firma_vencida" : "firma_invalida", {
+          tiene_firma: !!req.headers.get("x-signature"),
+          tiene_request_id: !!req.headers.get("x-request-id"),
+          query: [...url.searchParams.keys()],
+          tipo,
+          user_agent: req.headers.get("user-agent")?.slice(0, 80) || null,
+        });
+      }
       return NextResponse.json({ error: vencida ? "firma vencida" : "firma inválida" }, { status: 401 });
     }
   }

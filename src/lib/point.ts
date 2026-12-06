@@ -9,6 +9,7 @@ import { aplicarReembolso, enviarCorreoCompra } from "./pagos";
  */
 
 const API = "https://api.mercadopago.com";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function mp<T>(ruta: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API}${ruta}`, {
@@ -119,7 +120,9 @@ async function registrarCambioOrden(compra: Compra, orden: OrdenMP, origen: stri
  */
 export async function procesarOrden(orden: OrdenMP, origen: string): Promise<EstadoCobro> {
   const compraId = orden.external_reference || "";
-  const { data: compra } = await db().from("compras").select("*").eq("id", compraId).maybeSingle<Compra>();
+  const { data: compra } = UUID.test(compraId)
+    ? await db().from("compras").select("*").eq("id", compraId).maybeSingle<Compra>()
+    : { data: null };
   if (!compra) {
     await registrarEvento(origen, `ord:${orden.id}`, "sin_compra", { status: orden.status });
     return "rechazado";

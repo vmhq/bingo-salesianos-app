@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { compraPagada, crearBase, puerta, randomUUID, resumen, rutNuevo, type BasePrueba } from "./base.ts";
+import { compraOnline, compraPagada, crearBase, pagar, puerta, randomUUID, resumen, rutNuevo, type BasePrueba } from "./base.ts";
 
 let base: BasePrueba;
 before(async () => { base = await crearBase(); });
@@ -84,4 +84,16 @@ test("ráfaga de 10 registros en paralelo: se aceptan justo los permitidos", asy
   const r = await resumen(base.pool, alumnoId);
   assert.equal(r.entregadas, 3);
   assert.equal(r.ingresados, 6);
+});
+
+test("una compra con QR retenido no permite retirar cartones ni ingresar personas en puerta", async () => {
+  const rut = rutNuevo();
+  const { alumnoId } = await compraPagada(base.pool, { rut, email: "familia@ejemplo.cl", cantidad: 1 });
+  const ajena = await compraOnline(base.pool, { rut, email: "otro@ejemplo.cl", cantidad: 2 });
+  await pagar(base.pool, ajena);
+
+  await assert.rejects(puerta(base.pool, alumnoId, 2, 0), /EXCEDE_CARTONES/);
+  await assert.rejects(puerta(base.pool, alumnoId, 0, 3), /EXCEDE_PERSONAS/);
+  const ok = await puerta(base.pool, alumnoId, 1, 2);
+  assert.deepEqual(ok, { pagadas: 1, entregadas: 1, ingresados: 2, presenciales: 0 });
 });

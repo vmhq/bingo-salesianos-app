@@ -1,24 +1,28 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { exigirRol, rolActual } from "@/lib/sesion";
+import { rolActual } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Registra en la puerta la entrega de cartones y/o el ingreso de personas (acompañantes incluidos). */
 export async function POST(req: Request) {
-  if (!(await exigirRol("staff"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
+  const rol = await rolActual();
+  if (!rol) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
   const body = (await req.json().catch(() => ({}))) as {
-    alumnoId?: string; cartones?: number; personas?: number; cantidad?: number; puesto?: string;
+    alumnoId?: unknown; cartones?: unknown; personas?: unknown; cantidad?: unknown; puesto?: unknown;
   };
+  const alumnoId = typeof body.alumnoId === "string" ? body.alumnoId : "";
   const cartones = Number(body.cartones ?? body.cantidad ?? 0);
   const personas = Number(body.personas ?? 0);
-  if (!body.alumnoId || !Number.isInteger(cartones) || !Number.isInteger(personas) || cartones < 0 || personas < 0 || cartones + personas === 0) {
+  if (!UUID.test(alumnoId) || !Number.isInteger(cartones) || !Number.isInteger(personas) || cartones < 0 || personas < 0 || cartones + personas === 0) {
     return NextResponse.json({ error: "Indica cartones y/o personas a registrar" }, { status: 400 });
   }
-  const rol = await rolActual();
+  const puesto = typeof body.puesto === "string" ? body.puesto.replace(/[\r\n\t]+/g, " ").trim().slice(0, 30) : "";
   const { data, error } = await db().rpc("registrar_puerta", {
-    p_alumno_id: body.alumnoId, p_cartones: cartones, p_personas: personas,
-    p_staff: `${rol}${body.puesto ? `:${String(body.puesto).slice(0, 30)}` : ""}`,
+    p_alumno_id: alumnoId, p_cartones: cartones, p_personas: personas,
+    p_staff: `${rol}${puesto ? `:${puesto}` : ""}`,
   });
   if (error) {
     if (error.message?.includes("EXCEDE_CARTONES")) {

@@ -22,7 +22,9 @@ function publico(a: ResumenAlumno) {
 
 export async function POST(req: Request) {
   if (!(await exigirRol("staff"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
-  const { codigo, rut } = (await req.json().catch(() => ({}))) as { codigo?: string; rut?: string };
+  const body = (await req.json().catch(() => ({}))) as { codigo?: unknown; rut?: unknown };
+  const codigo = typeof body.codigo === "string" ? body.codigo : "";
+  const rut = typeof body.rut === "string" ? body.rut : "";
 
   let alumno: ResumenAlumno | null = null;
   if (codigo) {

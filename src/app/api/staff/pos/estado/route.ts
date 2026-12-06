@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     compra = (await db().from("compras").select("*").eq("id", id).single<Compra>()).data!;
   }
 
-  if (estado !== "pagado") return NextResponse.json({ estado });
+  if (estado !== "pagado") return NextResponse.json({ estado }, { headers: { "Cache-Control": "no-store" } });
   const alumno = await resumenPorId(compra.alumno_id);
   return NextResponse.json({
     estado,
@@ -35,5 +35,5 @@ export async function GET(req: Request) {
     ingresar: compra.entregar_al_pagar,
     correo: !compra.comprador_email ? "sin_correo" : compra.qr_retenido ? "retenido" : compra.email_enviado_at ? "enviado" : "error",
     alumno: alumno && { nombre: alumno.nombre, curso: alumno.curso, rut: alumno.rut },
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }

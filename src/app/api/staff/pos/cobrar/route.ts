@@ -10,18 +10,21 @@ import { rolActual } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
+const TextoOpcional = (max: number) =>
+  z.string().transform((s) => s.replace(/[\r\n\t]+/g, " ").trim()).pipe(z.string().max(max)).optional().default("");
+
 const Esquema = z.object({
   id: z.uuid(),
   terminalId: z.string().trim().min(5).max(100),
   rut: z.string().trim().max(20).optional().default(""),
-  alumnoNombre: z.string().trim().max(100).optional().default(""),
+  alumnoNombre: TextoOpcional(100),
   curso: z.string().trim().refine((c) => c === "" || esCursoValido(c), "Curso no válido").optional().default(""),
-  compradorNombre: z.string().trim().max(100).optional().default(""),
+  compradorNombre: TextoOpcional(100),
   email: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email())]).optional().default(""),
   telefono: z.string().trim().max(20).optional().default(""),
   cantidad: z.coerce.number().int().min(1).max(MAX_CANTIDAD_COMPRA),
   ingresar: z.boolean(),
-  puesto: z.string().trim().max(30).optional().default(""),
+  puesto: TextoOpcional(30),
 });
 
 export async function POST(req: Request) {

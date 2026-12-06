@@ -9,6 +9,7 @@ export type PagoMP = {
   status_detail?: string;
   external_reference?: string | null;
   transaction_amount: number;
+  transaction_amount_refunded?: number;
   currency_id: string;
   date_approved?: string | null;
 };
@@ -97,5 +98,20 @@ export async function buscarPagosPorReferencia(compraId: string): Promise<PagoMP
   const r = await mp<{ results: PagoMP[] }>(
     `/v1/payments/search?external_reference=${encodeURIComponent(compraId)}&sort=date_created&criteria=desc&limit=20`,
   );
+  return r.results || [];
+}
+
+/** Busca pagos reembolsados o con contracargo actualizados desde `desdeIso` (respaldo si falló el webhook). */
+export async function buscarPagosPorEstado(estado: "refunded" | "charged_back", desdeIso: string): Promise<PagoMP[]> {
+  const qs = new URLSearchParams({
+    status: estado,
+    range: "date_last_updated",
+    begin_date: desdeIso,
+    end_date: "NOW",
+    sort: "date_last_updated",
+    criteria: "desc",
+    limit: "100",
+  });
+  const r = await mp<{ results: PagoMP[] }>(`/v1/payments/search?${qs.toString()}`);
   return r.results || [];
 }

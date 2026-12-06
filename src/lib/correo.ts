@@ -17,6 +17,25 @@ export function esPrimeraCompraPagada(
   return !pagadas.some((o) => o.id !== compra.id && !(o.pagado_at && Date.parse(o.pagado_at) > propia));
 }
 
+/** Minutos tras el pago durante los cuales /compra/[id] puede mostrar el QR directamente en pantalla. */
+export const VENTANA_QR_RETORNO_MIN = 30;
+
+/**
+ * true si el QR puede mostrarse en la página de retorno /compra/[id]:
+ * - Debe ser la primera compra pagada del RUT (en las siguientes va solo por correo).
+ * - Debe estar dentro de la ventana tras el pago: así un enlace /compra/[id] guardado o compartido
+ *   no sigue entregando indefinidamente un QR regenerado después.
+ */
+export function qrVisibleEnRetorno(
+  compra: { id: string; pagado_at: string | null },
+  pagadas: { id: string; pagado_at: string | null }[],
+  ahoraMs = Date.now(),
+): boolean {
+  if (!esPrimeraCompraPagada(compra, pagadas) || !compra.pagado_at) return false;
+  const pagadoMs = Date.parse(compra.pagado_at);
+  return Number.isFinite(pagadoMs) && ahoraMs - pagadoMs <= VENTANA_QR_RETORNO_MIN * 60_000;
+}
+
 /**
  * Datos para armar un reenvío de QR a un correo autorizado.
  * Si el correo fue autorizado manualmente en /admin sin haber hecho una compra propia,

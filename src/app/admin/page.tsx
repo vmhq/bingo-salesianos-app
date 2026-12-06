@@ -4,7 +4,7 @@ import { config } from "@/lib/config";
 import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
-import { siteKeyCaptcha } from "@/lib/proteccion";
+import { captchaActivo, siteKeyCaptcha } from "@/lib/proteccion";
 import Login from "../Login";
 import BotonSalir from "../staff/BotonSalir";
 import AccionesAdmin from "./AccionesAdmin";
@@ -61,7 +61,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         .order("created_at", { ascending: false }).limit(100)
         .ilike("alumnos.rut", `${limpio.slice(0, -1)}%`);
     }
-    else consulta = consulta.ilike("comprador_email", `%${busqueda.replace(/[%_,()]/g, "")}%`);
+    else consulta = consulta.ilike("comprador_email", `%${busqueda.replace(/[%_,()\\]/g, "")}%`);
   }
   const { data: compras } = await consulta;
 
@@ -76,7 +76,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   const { data: eventos } = await db()
     .from("eventos_pago").select("*")
-    .in("resultado", ["firma_invalida", "firma_vencida", "monto_invalido", "sin_compra", "error"])
+    .in("resultado", ["firma_invalida", "firma_vencida", "monto_invalido", "reembolso_parcial", "login_rafaga_global", "sin_compra", "error"])
     .gte("recibido_at", new Date(Date.now() - 3 * 24 * 3600_000).toISOString())
     .order("recibido_at", { ascending: false }).limit(10);
 
@@ -84,6 +84,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <main className="ancho">
       {encabezado}
+
+      {process.env.NODE_ENV === "production" && !captchaActivo() && (
+        <div className="card aviso">
+          ⚠️ <strong>Cloudflare Turnstile no está activado.</strong> Configura <code>TURNSTILE_SITE_KEY</code> y{" "}
+          <code>TURNSTILE_SECRET_KEY</code> para proteger compras, reenvíos y el acceso del personal contra bots.
+        </div>
+      )}
 
       <div className="card">
         <div className="total" style={{ marginTop: 0 }}>

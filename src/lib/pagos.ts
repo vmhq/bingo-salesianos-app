@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { correosAutorizados, db, registrarEvento, resumenPorId, type Compra } from "./db";
-import { buscarPagosPorReferencia, obtenerPago, type PagoMP } from "./mercadopago";
+import { buscarPagosPorEstado, buscarPagosPorReferencia, obtenerPago, type PagoMP } from "./mercadopago";
 import { EnvioEnCurso, enviarCorreoEntrada } from "./email";
 import { correoVigente } from "./correo";
 import { OPCIONES, type ModoConciliacion } from "./conciliacion";
@@ -84,6 +84,12 @@ export async function procesarPago(pago: PagoMP, origen: string): Promise<string
       });
       return "monto_invalido";
     }
+    const reembolsadoParcial = pago.status_detail === "partially_refunded" || (pago.transaction_amount_refunded ?? 0) > 0;
+    if (reembolsadoParcial) {
+      await registrarEvento(origen, paymentId, "reembolso_parcial", {
+        compra: compra.id, monto: compra.monto, reembolsado: pago.transaction_amount_refunded ?? null, detalle: pago.status_detail ?? null,
+      });
+    }
     const { data, error } = await db().rpc("registrar_pago_aprobado", {
       p_compra_id: compra.id, p_payment_id: paymentId, p_mp_status: pago.status_detail || pago.status,
     });
@@ -117,6 +123,16 @@ export async function procesarPaymentId(paymentId: string, origen: string): Prom
   return procesarPago(pago, origen);
 }
 
+/**
+ * Variante segura para la página de retorno /compra/[id]: solo procesa el pago si realmente
+ * pertenece a esa compra (evita sondear o procesar payment_id ajenos desde la URL pública).
+ */
+export async function procesarPaymentDeCompra(paymentId: string, compraId: string, origen: string): Promise<string> {
+  const pago = await obtenerPago(paymentId);
+  if ((pago.external_reference || "") !== compraId) return "compra_distinta";
+  return procesarPago(pago, origen);
+}
+
 /** Busca en MP los pagos de una compra (respaldo si el webhook no llegó). */
 export async function conciliarCompra(compraId: string, origen = "conciliacion"): Promise<void> {
   const pagos = await buscarPagosPorReferencia(compraId);
@@ -138,8 +154,10 @@ export async function conciliarTodo(
   const hace = (horas: number) => new Date(Date.now() - horas * 3600_000).toISOString();
   const { data: pendientes, error } = await db()
     .from("compras").select("id, estado, mp_order_id").in("estado", ["pendiente", "expirado"])
+    .or("mp_preference_id.not.is.null,mp_order_id.not.is.null")
     .gte("created_at", hace(op.horasCompras))
-    .order("created_at", { ascending: false }) // si hay más que el máximo, primero las más nuevas
+    // En el modo rápido se priorizan las más antiguas de la ventana para evitar inanición por ráfagas recientes
+    .order("created_at", { ascending: modo === "rapido" })
     .limit(op.maxCompras);
   if (error) throw error;
 
@@ -163,6 +181,23 @@ export async function conciliarTodo(
       revisadas++;
     } catch (e) {
       console.error("Error conciliando", c.id, e);
+    }
+  }
+
+  if (modo === "completo") {
+    // Respaldo de reembolsos/contracargos hechos en el panel de MP cuyo webhook no llegó o venció
+    const desde = hace(op.horasCompras);
+    for (const estado of ["refunded", "charged_back"] as const) {
+      try {
+        for (const p of await buscarPagosPorEstado(estado, desde)) {
+          if (p.external_reference && UUID.test(p.external_reference)) {
+            await procesarPago(p, "conciliacion_reembolso");
+            revisadas++;
+          }
+        }
+      } catch (e) {
+        console.error("Error conciliando reembolsos", estado, e);
+      }
     }
   }
 

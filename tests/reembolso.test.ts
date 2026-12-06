@@ -28,3 +28,7 @@ test("avisa si lo entregado o ingresado supera lo que queda", () => {
   assert.ok(avisoEntradasUsadas({ ...alumno, entregadas: 2 }, compra));
   assert.ok(avisoEntradasUsadas({ ...alumno, ingresados: 3 }, compra));
 });
+
+test("una compra retenida no dispara aviso de entradas usadas", () => {
+  assert.equal(avisoEntradasUsadas({ ...alumno, entregadas: 2, ingresados: 4 }, { ...compra, qr_retenido: true }), null);
+});

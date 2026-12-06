@@ -70,11 +70,12 @@ export async function enviarCorreoEntrada(opts: {
   <p style="font-size:13px;color:#6b6b6b;text-align:center;margin:0"><strong style="color:#111111">Centro de Padres y Madres de Salesianos Alameda</strong></p>
 </div></body></html>`;
 
+  const asunto = `${actualizado ? "Tu QR actualizado" : "Tu entrada"} para ${ev.nombre} – ${alumno.nombre}`.replace(/[\r\n\t]+/g, " ").trim();
   await enviarUnaVez(opts.idempotencia, {
     de: config.emailFrom(),
     para: opts.para,
     responderA: config.emailReplyTo() || undefined,
-    asunto: `${actualizado ? "Tu QR actualizado" : "Tu entrada"} para ${ev.nombre} – ${alumno.nombre}`,
+    asunto,
     html,
     texto: `${actualizado ? "Tu QR actualizado." : opts.cantidadCompra <= 0 ? "Tu código QR de entrada." : "Pago confirmado."} Alumno: ${alumno.nombre} (${formatearRut(alumno.rut)}). Entradas con cartón: ${alumno.pagadas}. Personas que pueden ingresar: ${alumno.pagadas * 2 + alumno.presenciales}. Tu QR: ${link}`,
     imagenes: [{ nombreArchivo: "entrada-qr.png", tipo: "image/png", contenidoBase64: png.toString("base64"), contentId: "qr-entrada" }],

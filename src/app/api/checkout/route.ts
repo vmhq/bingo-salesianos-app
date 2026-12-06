@@ -12,11 +12,14 @@ import { ipCliente, permitirPeticion, verificarCaptcha } from "@/lib/proteccion"
 
 export const dynamic = "force-dynamic";
 
+const UnaLinea = (min: number, max: number) =>
+  z.string().transform((s) => s.replace(/[\r\n\t]+/g, " ").trim()).pipe(z.string().min(min).max(max));
+
 const Esquema = z.object({
   rut: z.string().min(3).max(20),
-  alumnoNombre: z.string().trim().min(3).max(100),
+  alumnoNombre: UnaLinea(3, 100),
   curso: z.string().trim().refine(esCursoValido, "Curso no válido"),
-  compradorNombre: z.string().trim().min(3).max(100),
+  compradorNombre: UnaLinea(3, 100),
   email: z.string().trim().toLowerCase().pipe(z.email()),
   telefono: z.string().trim().max(20).optional().default(""),
   cantidad: z.coerce.number().int().min(1),
@@ -58,6 +61,13 @@ export async function POST(req: Request) {
   if (!rut) return NextResponse.json({ error: "El RUT del alumno no es válido." }, { status: 400 });
   if (datos.cantidad > config.maxPorCompra) {
     return NextResponse.json({ error: `Máximo ${config.maxPorCompra} entradas por compra.` }, { status: 400 });
+  }
+  // Límite adicional por RUT (frena enumeración de correos autorizados incluso desde múltiples IPs)
+  if (!(await permitirPeticion(`checkout-rut:${rut}`, 5, 10))) {
+    return NextResponse.json(
+      { error: "Demasiados intentos seguidos para este RUT. Espera unos minutos e inténtalo de nuevo." },
+      { status: 429, headers: { "Retry-After": "600" } },
+    );
   }
 
   // Si el RUT ya tiene compras pagadas, solo se puede volver a comprar con un correo autorizado

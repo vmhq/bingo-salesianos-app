@@ -12,7 +12,10 @@ export async function GET() {
   for (let desde = 0; ; desde += 1000) {
     const { data, error } = await db().from("resumen_alumnos").select("*")
       .or("pagadas.gt.0,presenciales.gt.0").order("nombre").range(desde, desde + 999);
-    if (error) return new Response(error.message, { status: 500 });
+    if (error) {
+      console.error("admin/export", error);
+      return new Response("Error al exportar los datos.", { status: 500, headers: { "Cache-Control": "no-store" } });
+    }
     filas.push(...(data as ResumenAlumno[]));
     if (!data || data.length < 1000) break;
   }
@@ -28,6 +31,7 @@ export async function GET() {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="bingo-pagados-${fecha}.csv"`,
+      "Cache-Control": "no-store",
     },
   });
 }

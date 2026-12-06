@@ -40,8 +40,8 @@ export async function GET(req: Request) {
   const rut = normalizarRut(new URL(req.url).searchParams.get("rut") || "");
   if (!rut) return NextResponse.json({ error: "RUT no válido" }, { status: 400 });
   const f = await ficha(rut);
-  if (!f) return NextResponse.json({ error: "No hay compras con ese RUT" }, { status: 404 });
-  return NextResponse.json(f);
+  if (!f) return NextResponse.json({ error: "No hay compras con ese RUT" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(f, { headers: { "Cache-Control": "no-store" } });
 }
 
 const Correo = z.string().trim().toLowerCase().pipe(z.email());
@@ -52,7 +52,7 @@ const Accion = z.discriminatedUnion("accion", [
   z.object({ accion: z.literal("reembolsar"), rut: z.string(), compraId: z.uuid(), aunqueUsadas: z.boolean().optional() }),
   z.object({
     accion: z.literal("editar_alumno"), rut: z.string(),
-    nombre: z.string().trim().min(3).max(100),
+    nombre: z.string().transform((s) => s.replace(/[\r\n\t]+/g, " ").trim()).pipe(z.string().min(3).max(100)),
     curso: z.string().trim().refine(esCursoValido, "Curso no válido"),
   }),
 ]);
@@ -87,12 +87,22 @@ export async function POST(req: Request) {
     case "quitar_correo": {
       const { error } = await db().from("correos_autorizados").delete().eq("alumno_id", alumno.id).eq("email", d.email);
       if (error) throw error;
-      // Sin esto, el enlace de su compra seguiría mostrando el QR vigente (también después de regenerarlo)
+      // Sin esto, el enlace de su compra seguiría mostrando el QR vigente y sumando en puerta
       const { error: errRetener } = await db().from("compras")
         .update({ qr_retenido: true, updated_at: new Date().toISOString() })
         .eq("alumno_id", alumno.id).eq("comprador_email", d.email).eq("estado", "pagado");
       if (errRetener) throw errRetener;
-      mensaje = "Correo quitado y sus compras retenidas. Ojo: si esa persona ya tenía el QR, regenéralo para que el anterior deje de servir.";
+      // Rota el QR automáticamente para que el correo removido pierda acceso inmediato al QR anterior
+      const { error: errQr } = await db().from("alumnos")
+        .update({ qr_token: randomBytes(16).toString("hex") })
+        .eq("id", alumno.id);
+      if (errQr) throw errQr;
+      const actualizado = await resumenPorRut(rut);
+      const enviados = actualizado && actualizado.pagadas + actualizado.presenciales > 0
+        ? await enviarQrAutorizados(alumno.id, "qr-correo-quitado")
+        : 0;
+      mensaje = "Correo quitado, sus compras retenidas y el QR anterior invalidado." +
+        (enviados > 0 ? ` Se envió el QR nuevo a ${enviados} correo(s) autorizado(s) restante(s).` : "");
       break;
     }
     case "regenerar_qr": {
