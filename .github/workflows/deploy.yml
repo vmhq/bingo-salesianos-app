@@ -33,7 +33,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - uses: oven-sh/setup-bun@v2
+      - name: Instalar Bun
+        run: |
+          pkg="$(node -p 'require("./package.json").packageManager')"
+          ver="${pkg#bun@}"
+          [ "$(bun --version 2>/dev/null || true)" = "$ver" ] || npm install -g "$pkg"
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run test
@@ -56,7 +60,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - uses: oven-sh/setup-bun@v2
+      - name: Instalar Bun
+        run: |
+          pkg="$(node -p 'require("./package.json").packageManager')"
+          ver="${pkg#bun@}"
+          [ "$(bun --version 2>/dev/null || true)" = "$ver" ] || npm install -g "$pkg"
       - run: bun install --frozen-lockfile
       - run: bunx opennextjs-cloudflare build
       - run: bunx opennextjs-cloudflare deploy
