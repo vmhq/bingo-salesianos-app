@@ -1,0 +1,39 @@
+# Revisión automática de cada merge request y de cada push:
+# tipos, pruebas de los módulos puros, pruebas de las funciones SQL contra un Postgres real
+# (aplicando todas las migraciones 0001→N en una base vacía) y build de producción.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # Evita pipelines duplicados: si la rama tiene un MR abierto, corre solo el del MR
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+revisar:
+  # Mantener alineado con .node-version
+  image: node:26
+  timeout: 15 minutes
+  interruptible: true
+
+  services:
+    # Misma versión mayor que el proyecto de Supabase; se alcanza como host "postgres"
+    - name: postgres:17-alpine
+      alias: postgres
+
+  variables:
+    POSTGRES_PASSWORD: postgres
+    DATABASE_URL_PRUEBAS: postgres://postgres:postgres@postgres:5432/postgres
+    npm_config_cache: $CI_PROJECT_DIR/.npm
+
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+
+  script:
+    - npm ci --prefer-offline
+    - npm run typecheck
+    - npm test
+    - npm run test:sql
+    - npm run build

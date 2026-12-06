@@ -1,0 +1,45 @@
+# Revisión automática de cada push y pull request (igual que .gitlab-ci.yml):
+# tipos, pruebas de los módulos puros, pruebas de las funciones SQL contra un Postgres real
+# (aplicando todas las migraciones 0001→N en una base vacía) y build de producción.
+# El despliegue a Cloudflare lo hace Workers Builds al recibir el push a main.
+name: Revisar
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: revisar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  revisar:
+    if: github.server_url == 'https://github.com'  # solo en GitHub; en el servidor Git propio corre deploy.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # Misma versión mayor que el proyecto de Supabase
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL_PRUEBAS: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:sql
+      - run: npm run build

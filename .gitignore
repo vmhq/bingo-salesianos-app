@@ -1,0 +1,16 @@
+node_modules
+.next
+.env*
+!.env.example
+!.env.production
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# Generado automáticamente por next dev
+AGENTS.md
+
+# Cloudflare (OpenNext / Wrangler)
+.open-next
+.wrangler
+.dev.vars*

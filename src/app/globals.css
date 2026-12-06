@@ -1,0 +1,277 @@
+/*
+ * Línea de diseño: limpia y sobria (tarjetas blancas, bordes finos, botones píldora negros,
+ * títulos con serif). Modo claro/oscuro según el sistema o elegido por el usuario (SelectorTema).
+ */
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f5;
+  --card: #ffffff;
+  --text: #111111;
+  --muted: #6b6b6b;
+  --line: #e8e8e6;
+  --soft: #f1f1ef;
+  --primary: #0a0a0a;
+  --primary-text: #ffffff;
+  --accent: #26b5a1;
+  --ok: #0e8f78;
+  --ok-bg: #e7f6f2;
+  --warn: #a86400;
+  --warn-bg: #fff3df;
+  --bad: #c62828;
+  --bad-bg: #fdecec;
+  --focus: rgba(10, 10, 10, 0.18);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --radius: 20px;
+  --radius-sm: 12px;
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+/* Tema oscuro: automático según el sistema salvo que el usuario elija "claro"; o forzado con "oscuro". */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    --bg: #0b0b0c;
+    --card: #151517;
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --line: #27272b;
+    --soft: #1f1f23;
+    --primary: #fafafa;
+    --primary-text: #0a0a0a;
+    --accent: #3fd0bb;
+    --ok: #3fd0bb;
+    --ok-bg: #0f2a26;
+    --warn: #f5b14c;
+    --warn-bg: #2b2111;
+    --bad: #ff6b6b;
+    --bad-bg: #2e1515;
+    --focus: rgba(250, 250, 250, 0.22);
+    --shadow: none;
+  }
+}
+:root[data-tema="oscuro"] {
+  --bg: #0b0b0c;
+  --card: #151517;
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --line: #27272b;
+  --soft: #1f1f23;
+  --primary: #fafafa;
+  --primary-text: #0a0a0a;
+  --accent: #3fd0bb;
+  --ok: #3fd0bb;
+  --ok-bg: #0f2a26;
+  --warn: #f5b14c;
+  --warn-bg: #2b2111;
+  --bad: #ff6b6b;
+  --bad-bg: #2e1515;
+  --focus: rgba(250, 250, 250, 0.22);
+  --shadow: none;
+}
+:root[data-tema="claro"] { color-scheme: light; }
+:root[data-tema="oscuro"] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Barra superior y pie ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-in {
+  max-width: 1080px; margin: 0 auto; padding: 10px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); min-width: 0; }
+.marca img { height: 40px; width: auto; display: block; }
+/* Borde blanco fino que sigue la silueta del logo (PNG transparente) para que se distinga en fondo oscuro */
+.logo-borde {
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}
+.marca span {
+  font-family: var(--serif); font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.topbar nav { display: flex; gap: 6px; }
+.topbar nav a {
+  text-decoration: none; color: var(--text); font-size: 0.9rem; font-weight: 500;
+  padding: 8px 14px; border-radius: 999px; background: var(--soft);
+}
+.pie {
+  margin-top: auto; border-top: 1px solid var(--line); background: var(--card);
+}
+.pie-in {
+  max-width: 1080px; margin: 0 auto; padding: 20px 16px 28px;
+  display: flex; align-items: center; justify-content: center; gap: 12px; text-align: left;
+  color: var(--muted); font-size: 0.9rem;
+}
+.pie img { height: 44px; width: auto; }
+.pie strong { color: var(--text); font-weight: 600; display: block; }
+.pie .direccion { display: block; margin-top: 2px; }
+
+/* ---------- Selector de tema (sistema / claro / oscuro) ---------- */
+.tema {
+  display: flex; gap: 2px; padding: 3px; flex-shrink: 0;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--soft);
+}
+.tema button {
+  width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer;
+  background: transparent; color: var(--muted);
+}
+.tema button:hover { color: var(--text); }
+.tema button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.tema button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tema svg { width: 17px; height: 17px; }
+
+/* ---------- Contenido ---------- */
+main { width: 100%; max-width: 580px; margin: 0 auto; padding: 28px 16px 48px; }
+main.ancho { max-width: 1080px; }
+h1 { font-family: var(--serif); font-size: 1.9rem; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 6px; }
+h2 { font-size: 1.1rem; font-weight: 650; margin: 0 0 12px; letter-spacing: -0.01em; }
+p { margin: 0 0 12px; }
+a { color: var(--text); text-underline-offset: 3px; }
+.muted { color: var(--muted); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin: 16px 0;
+  box-shadow: var(--shadow);
+}
+@media (max-width: 480px) { .card { padding: 18px; } }
+
+label { display: block; font-weight: 600; font-size: 0.9rem; margin: 14px 0 6px; }
+input, select {
+  width: 100%;
+  font: inherit;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input::placeholder { color: var(--muted); opacity: 0.8; }
+input:focus, select:focus { outline: none; border-color: var(--text); box-shadow: 0 0 0 4px var(--focus); }
+input[type="checkbox"] { width: auto; accent-color: var(--primary); }
+/* En iPhone, el selector de fecha trae un ancho mínimo propio y centra el texto: se saldría de la tarjeta.
+   Sin apariencia nativa respeta el ancho; min-height evita que se encoja cuando la fecha está vacía. */
+input[type="datetime-local"] {
+  -webkit-appearance: none; appearance: none;
+  display: block; min-width: 0; max-width: 100%; min-height: 48px; text-align: left;
+}
+input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
+.fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.fila > * { min-width: 0; }
+@media (max-width: 480px) { .fila { grid-template-columns: minmax(0, 1fr); } }
+
+/* Botones píldora */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%;
+  font: inherit; font-weight: 600;
+  padding: 13px 22px;
+  border: 1px solid transparent; border-radius: 999px;
+  background: var(--primary); color: var(--primary-text);
+  cursor: pointer; text-decoration: none;
+  margin-top: 16px;
+  transition: opacity 0.15s, transform 0.05s;
+}
+.btn:hover { opacity: 0.88; }
+.btn:active { transform: scale(0.99); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.sec { background: var(--soft); color: var(--text); }
+.btn.ok { background: var(--ok); color: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) .btn.ok { color: #06201c; } }
+:root[data-tema="oscuro"] .btn.ok { color: #06201c; }
+.btn.pequeno { width: auto; padding: 9px 16px; margin-top: 0; font-size: 0.92rem; }
+
+/* Botón de pago con el logo de Mercado Pago. El SVG oficial trae un margen de protección
+   (~13 % arriba/abajo y ~12 % a los lados) que se compensa con márgenes negativos. */
+.logo-mp { display: block; height: 51px; width: auto; margin: -14px -16px; }
+.logo-mp-color { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .logo-mp-pluma { display: none; }
+  :root:not([data-tema="claro"]) .logo-mp-color { display: block; }
+}
+:root[data-tema="oscuro"] .logo-mp-pluma { display: none; }
+:root[data-tema="oscuro"] .logo-mp-color { display: block; }
+
+.error, .aviso, .exito { padding: 12px 14px; border-radius: var(--radius-sm); margin-top: 12px; font-size: 0.95rem; }
+.error { background: var(--bad-bg); color: var(--bad); }
+.aviso { background: var(--warn-bg); color: var(--warn); }
+.exito { background: var(--ok-bg); color: var(--ok); }
+
+.total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 18px; font-size: 1.05rem; }
+.total strong { font-size: 1.6rem; letter-spacing: -0.02em; }
+.contador { display: flex; align-items: center; gap: 12px; }
+.contador button {
+  width: 46px; height: 46px; font-size: 1.35rem; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--soft); color: var(--text); cursor: pointer;
+}
+.contador output { font-size: 1.6rem; font-weight: 700; min-width: 40px; text-align: center; }
+.qr { display: block; width: 100%; max-width: 280px; margin: 8px auto 16px; border-radius: 16px; background: #fff; padding: 10px; border: 1px solid var(--line); }
+.centro { text-align: center; }
+
+/* Indicadores */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.stat .v { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.stat .l { color: var(--muted); font-size: 0.85rem; }
+.barra { height: 8px; background: var(--soft); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
+.barra > div { height: 100%; background: var(--accent); }
+
+/* Tablas */
+.tabla { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th { color: var(--muted); font-weight: 500; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.chip { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 0.78rem; font-weight: 600; background: var(--soft); color: var(--text); }
+.chip.pagado { background: var(--ok-bg); color: var(--ok); }
+.chip.pendiente { background: var(--warn-bg); color: var(--warn); }
+.chip.rechazado, .chip.expirado, .chip.reembolsado { background: var(--bad-bg); color: var(--bad); }
+.chip.medio-efectivo { background: var(--ok-bg); color: var(--ok); }
+.chip.medio-pos { background: var(--warn-bg); color: var(--warn); }
+.chip.medio-mercadopago { background: var(--soft); }
+/* Chip con texto debajo (tabla de compras): todo alineado a la izquierda, y el texto
+   secundario con la misma sangría que el texto del chip (su padding horizontal). */
+.pila { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pila > .muted { padding-left: 10px; }
+.acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Resultado del escáner y de la caja */
+.resultado { border-radius: var(--radius); padding: 22px; margin: 16px 0; text-align: center; border: 1px solid transparent; }
+.resultado.ok { background: var(--ok-bg); color: var(--ok); }
+.resultado.warn { background: var(--warn-bg); color: var(--warn); }
+.resultado.bad { background: var(--bad-bg); color: var(--bad); }
+.resultado .grande { font-family: var(--serif); font-size: 1.9rem; font-weight: 700; margin: 4px 0; letter-spacing: -0.01em; }
+.resultado .nombre { color: var(--text); font-size: 1.25rem; font-weight: 650; }
+.resultado .stat { color: inherit; }
+#lector { width: 100%; border-radius: 16px; overflow: hidden; background: #000; }
+.oculto { position: absolute; left: -9999px; }
+footer { text-align: center; color: var(--muted); font-size: 0.9rem; margin-top: 24px; }
+
+/* Pestañas del panel */
+.pestanas { display: flex; gap: 6px; margin: 16px 0 8px; overflow-x: auto; }
+.pestanas a {
+  padding: 9px 16px; text-decoration: none; color: var(--muted); font-weight: 600; white-space: nowrap;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--card);
+}
+.pestanas a.activa { color: var(--primary-text); background: var(--primary); border-color: var(--primary); }
+.dos-columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.dos-columnas > * { min-width: 0; }
+@media (max-width: 860px) { .dos-columnas { grid-template-columns: minmax(0, 1fr); } }

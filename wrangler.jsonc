@@ -1,0 +1,27 @@
+// Despliegue en Cloudflare Workers con OpenNext (npm run deploy). Requiere el plan Workers Paid:
+// el gratis da 10 ms de CPU por petición y las páginas de Next usan más.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "salesianos-bingo",
+  // Worker propio: reutiliza el de OpenNext y agrega el cron (ver worker-cloudflare.ts)
+  "main": "worker-cloudflare.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "salesianos-bingo" }],
+  // El dominio personalizado se configura en el panel de Cloudflare (Workers → Settings → Domains & Routes)
+  // o al desplegar con --domain para no fijar dominios personales en git.
+  // Cloudflare Email Service (correo principal; Resend queda de respaldo)
+  "send_email": [{ "name": "EMAIL" }],
+  // Conciliación (reemplaza al cron de vercel.json). Hora UTC. Deben coincidir con CRON_RAPIDO y
+  // CRON_COMPLETO de src/lib/conciliacion.ts: cada 10 minutos lo reciente, y a diario los últimos 3 días.
+  "triggers": { "crons": ["*/10 * * * *", "5 9 * * *"] },
+  "observability": { "enabled": true },
+  // Conserva las variables cargadas en el panel al desplegar (sin esto, cada deploy las borraría)
+  "keep_vars": true,
+  // Variables no secretas. BASE_URL y los secretos se cargan en el panel de Cloudflare (keep_vars los conserva).
+  "vars": {
+    // Zona en la que se escriben y muestran las fechas de la venta online
+    "ZONA_HORARIA": "America/Santiago"
+  }
+}
