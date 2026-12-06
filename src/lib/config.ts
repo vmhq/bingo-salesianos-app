@@ -4,6 +4,10 @@ import { enCloudflareWorkers } from "./plataforma";
 import { resolverZona } from "./periodo-venta";
 import { MAX_CANTIDAD_COMPRA } from "./limites-point";
 
+function env(nombre: string): string {
+  return (process.env[nombre] || "").trim();
+}
+
 function req(nombre: string): string {
   const v = process.env[nombre];
   if (!v) throw new Error(`Falta la variable de entorno ${nombre}`);
@@ -25,16 +29,26 @@ export const config = {
     if (!url && enCloudflareWorkers()) throw new Error("Falta la variable de entorno BASE_URL");
     return (url || "http://localhost:3000").replace(/\/$/, "");
   },
-  evento: {
-    nombre: process.env.EVENTO_NOMBRE || "Bingo Salesianos",
-    fecha: process.env.EVENTO_FECHA || "",
-    lugar: process.env.EVENTO_LUGAR || "",
+  get evento() {
+    return {
+      nombre: process.env.EVENTO_NOMBRE || "Bingo Salesianos",
+      fecha: process.env.EVENTO_FECHA || "",
+      lugar: process.env.EVENTO_LUGAR || "",
+    };
   },
-  precio: num("PRECIO_ENTRADA", 1000),
-  maxPorCompra: Math.min(num("MAX_POR_COMPRA", 10), MAX_CANTIDAD_COMPRA),
-  reservaMin: num("RESERVA_MINUTOS", 30),
+  get precio(): number {
+    return num("PRECIO_ENTRADA", 1000);
+  },
+  get maxPorCompra(): number {
+    return Math.min(num("MAX_POR_COMPRA", 10), MAX_CANTIDAD_COMPRA);
+  },
+  get reservaMin(): number {
+    return num("RESERVA_MINUTOS", 30);
+  },
   /** Cierre manual de la venta online; las fechas se configuran en /admin (ver venta.ts) */
-  ventasAbiertas: process.env.VENTAS_ABIERTAS !== "false",
+  get ventasAbiertas(): boolean {
+    return process.env.VENTAS_ABIERTAS !== "false";
+  },
   /** Zona en la que se escriben y muestran las fechas de la venta online */
   get zonaHoraria(): string {
     return resolverZona(process.env.ZONA_HORARIA);
@@ -46,7 +60,7 @@ export const config = {
   /** Respaldo de Cloudflare Email (o el único proveedor fuera de Cloudflare) */
   resendKey: () => process.env.RESEND_API_KEY || "",
   /** "resend" = no usar Cloudflare Email aunque exista el binding (p. ej. si su beta falla) */
-  emailProveedor: () => (process.env.EMAIL_PROVEEDOR || "").trim().toLowerCase(),
+  emailProveedor: () => env("EMAIL_PROVEEDOR").toLowerCase(),
   /** Remitente: EMAIL_FROM_NOMBRE (opcional) + dirección de EMAIL_FROM ("Nombre <correo>" o solo el correo) */
   emailFrom: () => armarRemitente(process.env.EMAIL_FROM_NOMBRE, process.env.EMAIL_FROM),
   emailReplyTo: () => process.env.EMAIL_REPLY_TO || "",
@@ -54,4 +68,7 @@ export const config = {
   adminPassword: () => req("ADMIN_PASSWORD"),
   sessionSecret: () => req("SESSION_SECRET"),
   cronSecret: () => process.env.CRON_SECRET || "",
+  /** Clave pública de Turnstile leída en runtime (acepta TURNSTILE_SITE_KEY o NEXT_PUBLIC_TURNSTILE_SITE_KEY) */
+  turnstileSiteKey: () => env("TURNSTILE_SITE_KEY") || env("NEXT_PUBLIC_TURNSTILE_SITE_KEY"),
+  turnstileSecretKey: () => env("TURNSTILE_SECRET_KEY"),
 };

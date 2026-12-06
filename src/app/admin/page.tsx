@@ -4,6 +4,7 @@ import { config } from "@/lib/config";
 import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
+import { siteKeyCaptcha } from "@/lib/proteccion";
 import Login from "../Login";
 import BotonSalir from "../staff/BotonSalir";
 import AccionesAdmin from "./AccionesAdmin";
@@ -22,7 +23,7 @@ type FilaCompra = Compra & { alumnos: { rut: string; nombre: string; curso: stri
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; rut?: string }> }) {
   const rol = await rolActual();
-  if (rol !== "admin") return <Login titulo="Panel de administración" />;
+  if (rol !== "admin") return <Login titulo="Panel de administración" captchaSiteKey={siteKeyCaptcha()} />;
 
   const { q = "", rut: rutFicha = "" } = await searchParams;
   const [s, precio, venta] = await Promise.all([estadisticas(config.reservaMin), precios(), ventaActual()]);

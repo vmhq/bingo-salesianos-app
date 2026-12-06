@@ -1,17 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { config } from "@/lib/config";
 import "./globals.css";
 import SelectorTema, { scriptTema } from "./SelectorTema";
 
-const NOMBRE = process.env.EVENTO_NOMBRE || "Bingo Salesianos";
 const ORGANIZA = "Centro de Padres y Madres de Salesianos Alameda";
 const DIRECCION = "Ricardo Cumming 4, Santiago";
 
-export const metadata: Metadata = {
-  title: { default: NOMBRE, template: `%s - ${NOMBRE}` },
-  description: `Compra tu entrada para el ${NOMBRE}. Organiza: ${ORGANIZA}.`,
-  robots: { index: false },
-};
+export function generateMetadata(): Metadata {
+  const nombre = config.evento.nombre;
+  return {
+    title: { default: nombre, template: `%s - ${nombre}` },
+    description: `Compra tu entrada para el ${nombre}. Organiza: ${ORGANIZA}.`,
+    robots: { index: false },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -24,6 +27,7 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const nombre = config.evento.nombre;
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
@@ -40,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="topbar-in">
             <Link href="/" className="marca">
               <img src="/logo-salesianos-160.png" alt="Salesianos Alameda" width={32} height={40} className="logo-borde" />
-              <span>{NOMBRE}</span>
+              <span>{nombre}</span>
             </Link>
             <SelectorTema />
           </div>
@@ -51,7 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <img src="/logo-salesianos-160.png" alt="" width={35} height={44} className="logo-borde" />
             <div>
               <strong>{ORGANIZA}</strong>
-              {NOMBRE}
+              {nombre}
               <span className="direccion">{DIRECCION}</span>
             </div>
           </div>

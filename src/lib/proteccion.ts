@@ -1,4 +1,5 @@
 import "server-only";
+import { config } from "./config";
 import { db } from "./db";
 import { enCloudflareWorkers, ipDesdeCabeceras } from "./plataforma";
 
@@ -20,9 +21,14 @@ export async function permitirPeticion(clave: string, max: number, ventanaMin: n
   return data === true;
 }
 
-/** CAPTCHA (Cloudflare Turnstile): activo solo si están TURNSTILE_SECRET_KEY y NEXT_PUBLIC_TURNSTILE_SITE_KEY. */
+/** Clave pública de Turnstile para enviar al cliente; vacía si falta cualquiera de las dos variables. */
+export function siteKeyCaptcha(): string {
+  return config.turnstileSecretKey() ? config.turnstileSiteKey() : "";
+}
+
+/** CAPTCHA (Cloudflare Turnstile): activo solo si están TURNSTILE_SECRET_KEY y TURNSTILE_SITE_KEY. */
 export function captchaActivo(): boolean {
-  return !!(process.env.TURNSTILE_SECRET_KEY && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  return !!siteKeyCaptcha();
 }
 
 export async function verificarCaptcha(token: string | undefined, ip: string): Promise<boolean> {
@@ -31,7 +37,7 @@ export async function verificarCaptcha(token: string | undefined, ip: string): P
   try {
     const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
-      body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY!, response: token, remoteip: ip }),
+      body: new URLSearchParams({ secret: config.turnstileSecretKey(), response: token, remoteip: ip }),
       signal: AbortSignal.timeout(8000),
     });
     const d = (await res.json()) as { success?: boolean };

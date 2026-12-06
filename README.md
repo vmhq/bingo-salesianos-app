@@ -24,8 +24,9 @@ Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
    - Resend: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`
      (sin dominio verificado, Resend solo envía a tu propio correo).
 5. **Anti-bots**: CAPTCHA Cloudflare Turnstile en compra, reenvío de QR y login de admin/staff.
-   Clave pública `NEXT_PUBLIC_TURNSTILE_SITE_KEY` al compilar (secreto de CI o `.env.production.local`) y secreta
-   `TURNSTILE_SECRET_KEY` en el worker. Sin alguna de las dos queda solo el límite de compras por IP.
+   Configura `TURNSTILE_SITE_KEY` (clave pública; también se acepta `NEXT_PUBLIC_TURNSTILE_SITE_KEY`) y
+   `TURNSTILE_SECRET_KEY` (secreta) directamente en las variables del Worker. Ambas se leen en runtime sin recompilar;
+   sin alguna de las dos queda solo el límite de compras por IP.
 
 ### Cloudflare Workers
 
@@ -37,21 +38,19 @@ El plan incluye 3.000 correos al mes de Email Service.
    Las cuentas nuevas parten con un **tope diario de envíos bajo** (no publicado) que sube con el uso: hazlo semanas antes
    de abrir la venta y, si hace falta, pide un aumento en la página de límites de Email Service.
    Revisa que el registro DMARC que agrega no choque con uno existente.
-2. Configura `BASE_URL` en el panel de Cloudflare (Workers → salesianos-bingo → Settings → Variables); `keep_vars: true` en `wrangler.jsonc` la conserva en cada despliegue.
-3. Secretos (uno por uno, o en el panel → Workers → salesianos-bingo → Settings → Variables):
+2. Variables y secretos (en el panel de Cloudflare → Workers → salesianos-bingo → Settings → Variables and Secrets, o por CLI):
    ```bash
    npx wrangler secret put SUPABASE_SECRET_KEY
    ```
-   Carga así todas las variables de `.env.example` que tengan valor (también las no secretas, o agrégalas a `vars`).
-   Lo que se fija al compilar (`EVENTO_NOMBRE`, título de las páginas estáticas) está en `.env.production`;
-   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` se entrega al compilar vía secreto de CI o en `.env.production.local` (ignorado por git).
-4. Desplegar: `npx wrangler login` y luego `npm run deploy`. Probar antes en local con `npm run preview` (usa `.dev.vars`).
-5. Asignar el dominio: panel → Workers → salesianos-bingo → Settings → Domains & Routes.
+   Carga ahí todas las variables de `.env.example` (incluida `BASE_URL`, `EVENTO_NOMBRE` y, si usas CAPTCHA, `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`).
+   Todas se leen en runtime y `keep_vars: true` en `wrangler.jsonc` las conserva en cada despliegue.
+3. Desplegar: `npx wrangler login` y luego `npm run deploy`. Probar antes en local con `npm run preview` (usa `.dev.vars`).
+4. Asignar el dominio: panel → Workers → salesianos-bingo → Settings → Domains & Routes.
    **Ojo con el firewall de la zona**: al pasar por Cloudflare se aplican sus reglas (WAF). Un bloqueo por país
    deja fuera los webhooks de Mercado Pago (llegan desde fuera de Chile), el proxy de imágenes de Gmail y las vistas
    previas de WhatsApp. Si tienes una regla de bloqueo por país en Cloudflare, excluye el host del bingo.
-6. Los crons de conciliación están en `wrangler.jsonc` (`triggers`) y llaman a `/api/cron/conciliar` con `CRON_SECRET`: cada 10 minutos el **rápido** (compras de las últimas 2 horas) y a diario, 09:05 UTC, el **completo** (últimos 3 días). Ver `src/lib/conciliacion.ts`. En Vercel queda solo el diario completo.
-7. Enviar un correo de prueba real (compra de prueba o `/reenviar`) y revisar que el QR se vea dentro del correo.
+5. Los crons de conciliación están en `wrangler.jsonc` (`triggers`) y llaman a `/api/cron/conciliar` con `CRON_SECRET`: cada 10 minutos el **rápido** (compras de las últimas 2 horas) y a diario, 09:05 UTC, el **completo** (últimos 3 días). Ver `src/lib/conciliacion.ts`. En Vercel queda solo el diario completo.
+6. Enviar un correo de prueba real (compra de prueba o `/reenviar`) y revisar que el QR se vea dentro del correo.
 
 ## Desarrollo
 

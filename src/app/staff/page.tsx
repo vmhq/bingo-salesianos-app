@@ -5,6 +5,7 @@ import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
 import { precios } from "@/lib/precio";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
+import { siteKeyCaptcha } from "@/lib/proteccion";
 import Login from "../Login";
 import BotonSalir from "./BotonSalir";
 import Escaner from "./Escaner";
@@ -41,7 +42,7 @@ function Pestanas({ tab }: { tab?: string }) {
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const rol = await rolActual();
-  if (!rol) return <Login titulo="Acceso staff" />;
+  if (!rol) return <Login titulo="Acceso staff" captchaSiteKey={siteKeyCaptcha()} />;
 
   const { tab } = await searchParams;
   if (tab !== "presencial") {

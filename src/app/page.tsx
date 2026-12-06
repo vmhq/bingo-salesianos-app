@@ -3,12 +3,15 @@ import Link from "next/link";
 import { config } from "@/lib/config";
 import { formatearFechaCorta, mensajeVenta, PERIODO_VACIO, estadoVenta } from "@/lib/periodo-venta";
 import { precioActual } from "@/lib/precio";
+import { siteKeyCaptcha } from "@/lib/proteccion";
 import { ventaActual } from "@/lib/venta";
 import Formulario from "./Formulario";
 
 export const dynamic = "force-dynamic";
 // En la página raíz la plantilla del layout no se aplica, por eso el título va completo
-export const metadata: Metadata = { title: { absolute: `Compra - ${process.env.EVENTO_NOMBRE || "Bingo Salesianos"}` } };
+export function generateMetadata(): Metadata {
+  return { title: { absolute: `Compra - ${config.evento.nombre}` } };
+}
 
 export default async function Inicio() {
   let precio = config.precio;
@@ -53,7 +56,12 @@ export default async function Inicio() {
       </div>
 
       {!cerrada ? (
-        <Formulario precio={precio} maxPorCompra={config.maxPorCompra} reservaMin={config.reservaMin} />
+        <Formulario
+          precio={precio}
+          maxPorCompra={config.maxPorCompra}
+          reservaMin={config.reservaMin}
+          captchaSiteKey={siteKeyCaptcha()}
+        />
       ) : (
         <div className="card aviso">{cerrada}</div>
       )}

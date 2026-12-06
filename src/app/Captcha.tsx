@@ -3,8 +3,7 @@
 import { useEffect, useRef } from "react";
 import Script from "next/script";
 
-/** CAPTCHA de Cloudflare Turnstile: solo aparece si se configuró NEXT_PUBLIC_TURNSTILE_SITE_KEY. */
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
+/** CAPTCHA de Cloudflare Turnstile: solo aparece si el servidor entrega la clave pública en runtime. */
 
 type Turnstile = {
   render: (el: HTMLElement, opciones: Record<string, unknown>) => string;
@@ -35,7 +34,7 @@ export function reiniciarCaptcha() {
  * Widget de Turnstile. Debe ir DENTRO del <form>: agrega el campo oculto "cf-turnstile-response".
  * Se renderiza de forma explícita para que funcione también al navegar entre páginas sin recargar.
  */
-export default function Captcha() {
+export default function Captcha({ siteKey }: { siteKey: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useRef<string | undefined>(undefined);
   const tema = useRef<"light" | "dark" | undefined>(undefined);
@@ -47,13 +46,14 @@ export default function Captcha() {
   }
 
   function dibujar() {
-    if (!ref.current || id.current || !window.turnstile) return;
+    if (!siteKey || !ref.current || id.current || !window.turnstile) return;
     tema.current = temaSitio();
-    id.current = window.turnstile.render(ref.current, { sitekey: SITE_KEY, language: "es", theme: tema.current });
+    id.current = window.turnstile.render(ref.current, { sitekey: siteKey, language: "es", theme: tema.current });
     widgetActual = id.current;
   }
 
   useEffect(() => {
+    if (!siteKey) return;
     dibujar();
     // Turnstile no permite cambiar el tema de un widget ya dibujado: se vuelve a dibujar si cambia.
     const alCambiarTema = () => {
@@ -70,9 +70,9 @@ export default function Captcha() {
       consulta.removeEventListener("change", alCambiarTema);
       quitar();
     };
-  }, []);
+  }, [siteKey]);
 
-  if (!SITE_KEY) return null;
+  if (!siteKey) return null;
   return (
     <>
       <Script

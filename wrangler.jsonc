@@ -17,11 +17,7 @@
   // CRON_COMPLETO de src/lib/conciliacion.ts: cada 10 minutos lo reciente, y a diario los últimos 3 días.
   "triggers": { "crons": ["*/10 * * * *", "5 9 * * *"] },
   "observability": { "enabled": true },
-  // Conserva las variables cargadas en el panel al desplegar (sin esto, cada deploy las borraría)
-  "keep_vars": true,
-  // Variables no secretas. BASE_URL y los secretos se cargan en el panel de Cloudflare (keep_vars los conserva).
-  "vars": {
-    // Zona en la que se escriben y muestran las fechas de la venta online
-    "ZONA_HORARIA": "America/Santiago"
-  }
+  // Conserva todas las variables y secretos configurados en el panel de Cloudflare al desplegar
+  // (sin esto, cada deploy borraría las variables de entorno). ZONA_HORARIA usa America/Santiago por defecto.
+  "keep_vars": true
 }

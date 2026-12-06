@@ -5,7 +5,11 @@ import { formatearRut, normalizarRut } from "@/lib/rut";
 import SelectorCurso from "./SelectorCurso";
 import Captcha, { reiniciarCaptcha } from "./Captcha";
 
-export default function Formulario({ precio, maxPorCompra, reservaMin }: { precio: number; maxPorCompra: number; reservaMin: number }) {
+export default function Formulario({
+  precio, maxPorCompra, reservaMin, captchaSiteKey,
+}: {
+  precio: number; maxPorCompra: number; reservaMin: number; captchaSiteKey: string;
+}) {
   const max = maxPorCompra;
   const [cantidad, setCantidad] = useState(1);
   const [rut, setRut] = useState("");
@@ -107,7 +111,7 @@ export default function Formulario({ precio, maxPorCompra, reservaMin }: { preci
         <strong>${(cantidad * precio).toLocaleString("es-CL")}</strong>
       </div>
 
-      <Captcha />
+      <Captcha siteKey={captchaSiteKey} />
 
       {error && <div className="error">{error}</div>}
       <button className="btn" type="submit" disabled={enviando}>

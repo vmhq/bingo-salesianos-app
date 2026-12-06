@@ -2,7 +2,6 @@ node_modules
 .next
 .env*
 !.env.example
-!.env.production
 .vercel
 *.tsbuildinfo
 next-env.d.ts

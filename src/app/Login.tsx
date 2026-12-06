@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Captcha, { reiniciarCaptcha } from "./Captcha";
 
-export default function Login({ titulo }: { titulo: string }) {
+export default function Login({ titulo, captchaSiteKey }: { titulo: string; captchaSiteKey: string }) {
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
 
@@ -30,7 +30,7 @@ export default function Login({ titulo }: { titulo: string }) {
       <form className="card" onSubmit={enviar}>
         <label htmlFor="password">Contraseña</label>
         <input id="password" name="password" type="password" required autoComplete="current-password" />
-        <Captcha />
+        <Captcha siteKey={captchaSiteKey} />
         {error && <div className="error">{error}</div>}
         <button className="btn" disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
       </form>
