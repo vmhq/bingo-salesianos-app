@@ -1,112 +1,130 @@
 import "server-only";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { adaptarMotorAsync, type ClienteBD, type DurableObjectNamespace } from "@/bd/cliente";
+import { MotorBingo } from "@/bd/motor";
+import type { ParamSql, SqliteSincrono } from "@/bd/tipos";
 import { config } from "./config";
+import { rangoDiaUtc } from "./periodo-venta";
+import { enCloudflareWorkers } from "./plataforma";
 
-let cliente: SupabaseClient | null = null;
+export {
+  NOMBRE_MEDIO,
+  type Alumno,
+  type Compra,
+  type CompraConAlumno,
+  type Estadisticas,
+  type EventoPago,
+  type FichaAlumno,
+  type MedioPago,
+  type RespaldoBD,
+  type ResumenAlumno,
+  type TipoEntrada,
+} from "@/bd/tipos";
 
-export function db(): SupabaseClient {
-  if (!cliente) {
-    cliente = createClient(config.supabaseUrl(), config.supabaseSecret(), {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+const NOMBRE_OBJETO = "bingo";
+
+type EnvBD = { BINGO_DB?: DurableObjectNamespace<ClienteBD> };
+
+/** Adaptador SQLite local para `next dev` (Node 26, sin workerd). Nunca se ejecuta en Cloudflare Workers. */
+type ModuloSqliteNode = {
+  DatabaseSync: new (ruta: string) => {
+    exec(sql: string): void;
+    prepare(sql: string): { all(...params: unknown[]): Record<string, unknown>[] };
+  };
+};
+type ModuloFsNode = { mkdirSync(ruta: string, opts: { recursive: boolean }): void };
+type ModuloPathNode = { resolve(...partes: string[]): string };
+
+const GLOBAL_LOCAL = globalThis as unknown as { __bingoDbLocal?: ClienteBD };
+
+function crearClienteLocal(): ClienteBD {
+  if (GLOBAL_LOCAL.__bingoDbLocal) return GLOBAL_LOCAL.__bingoDbLocal;
+
+  const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
+  const sqlite = getBuiltin?.("node:sqlite") as ModuloSqliteNode | undefined;
+  const fs = getBuiltin?.("node:fs") as ModuloFsNode | undefined;
+  const path = getBuiltin?.("node:path") as ModuloPathNode | undefined;
+  if (!sqlite || !fs || !path) {
+    throw new Error("No existe el binding BINGO_DB de Cloudflare ni node:sqlite en este entorno.");
   }
-  return cliente;
+
+  const dir = path.resolve(process.cwd(), ".wrangler");
+  fs.mkdirSync(dir, { recursive: true });
+  const archivo = process.env.BINGO_SQLITE_LOCAL || path.resolve(dir, "bingo-local.sqlite");
+  const base = new sqlite.DatabaseSync(archivo);
+  base.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;");
+
+  let enTransaccion = false;
+  const sql: SqliteSincrono = {
+    exec<T = Record<string, unknown>>(consulta: string, ...params: ParamSql[]): T[] {
+      return base.prepare(consulta).all(...params).map((r) => ({ ...r })) as T[];
+    },
+    transactionSync<T>(fn: () => T): T {
+      if (enTransaccion) return fn();
+      enTransaccion = true;
+      base.exec("BEGIN IMMEDIATE");
+      try {
+        const res = fn();
+        base.exec("COMMIT");
+        return res;
+      } catch (e) {
+        base.exec("ROLLBACK");
+        throw e;
+      } finally {
+        enTransaccion = false;
+      }
+    },
+  };
+
+  GLOBAL_LOCAL.__bingoDbLocal = adaptarMotorAsync(new MotorBingo(sql));
+  return GLOBAL_LOCAL.__bingoDbLocal;
 }
 
-export type TipoEntrada = "carton" | "ingreso";
+/** Devuelve el stub RPC del Durable Object `BingoDB` en Cloudflare, o SQLite local en `next dev`. */
+export function db(): ClienteBD {
+  let env: EnvBD | null = null;
+  try {
+    env = getCloudflareContext().env as EnvBD;
+  } catch {
+    env = null;
+  }
+  if (env?.BINGO_DB) {
+    return env.BINGO_DB.get(env.BINGO_DB.idFromName(NOMBRE_OBJETO));
+  }
+  if (enCloudflareWorkers()) {
+    throw new Error("Falta el binding BINGO_DB del Durable Object en wrangler.jsonc");
+  }
+  return crearClienteLocal();
+}
 
-export type Alumno = {
-  id: string;
-  rut: string;
-  nombre: string;
-  curso: string;
-  qr_token: string;
-};
-
-export type ResumenAlumno = Alumno & {
-  pagadas: number;
-  entregadas: number;
-  ingresados: number;
-  /** entradas presenciales (solo ingreso, 1 persona c/u) */
-  presenciales: number;
-  emails: string | null;
-  created_at: string;
-};
-
-export type Compra = {
-  id: string;
-  alumno_id: string | null;
-  tipo_entrada: TipoEntrada;
-  cantidad: number;
-  precio_unitario: number;
-  monto: number;
-  comprador_nombre: string;
-  comprador_email: string | null;
-  comprador_telefono: string | null;
-  estado: "pendiente" | "pagado" | "rechazado" | "expirado" | "reembolsado";
-  mp_preference_id: string | null;
-  mp_payment_id: string | null;
-  mp_status: string | null;
-  pagado_at: string | null;
-  email_enviado_at: string | null;
-  email_error: string | null;
-  medio_pago: "mercadopago" | "efectivo" | "pos";
-  referencia: string | null;
-  registrado_por: string | null;
-  mp_order_id: string | null;
-  entregar_al_pagar: boolean;
-  /** pago registrado, pero el correo no está autorizado para el RUT: no se muestra ni envía el QR */
-  qr_retenido: boolean;
-  created_at: string;
-};
-
-export async function resumenPorId(alumnoId: string | null): Promise<ResumenAlumno | null> {
+export async function resumenPorId(alumnoId: string | null) {
   if (!alumnoId) return null;
-  const { data, error } = await db().from("resumen_alumnos").select("*").eq("id", alumnoId).maybeSingle();
-  if (error) throw error;
-  return data as ResumenAlumno | null;
+  return db().resumenPorId(alumnoId);
 }
 
-export async function resumenPorToken(token: string): Promise<ResumenAlumno | null> {
+export async function resumenPorToken(token: string) {
   if (!/^[a-f0-9]{32}$/.test(token)) return null;
-  const { data, error } = await db().from("resumen_alumnos").select("*").eq("qr_token", token).maybeSingle();
-  if (error) throw error;
-  return data as ResumenAlumno | null;
+  return db().resumenPorToken(token);
 }
 
-export async function resumenPorRut(rut: string): Promise<ResumenAlumno | null> {
-  const { data, error } = await db().from("resumen_alumnos").select("*").eq("rut", rut).maybeSingle();
-  if (error) throw error;
-  return data as ResumenAlumno | null;
+export async function resumenPorRut(rut: string) {
+  return db().resumenPorRut(rut);
 }
 
 export async function registrarEvento(origen: string, paymentId: string | null, resultado: string, detalle?: unknown) {
   try {
-    await db().from("eventos_pago").insert({ origen, payment_id: paymentId, resultado, detalle: detalle ?? null });
+    await db().registrarEvento(origen, paymentId, resultado, detalle);
   } catch (e) {
     console.error("No se pudo registrar evento", e);
   }
 }
 
-export type Estadisticas = {
-  vendidas: number; presenciales: number; reservadas: number; recaudado: number; compras: number; alumnos: number;
-  entregadas: number; ingresados: number; correos_fallidos: number; retenidas: number; pendientes: number; reembolsadas: number;
-  por_medio: Partial<Record<MedioPago, { entradas: number; monto: number }>>;
-  hoy_por_medio: Partial<Record<MedioPago, { entradas: number; monto: number; ventas: number }>>;
-};
-
-export type MedioPago = "mercadopago" | "efectivo" | "pos";
-export const NOMBRE_MEDIO: Record<MedioPago, string> = { mercadopago: "Mercado Pago", efectivo: "Efectivo", pos: "POS" };
-
-export async function estadisticas(reservaMin: number): Promise<Estadisticas> {
-  const { data, error } = await db().rpc("estadisticas", { p_reserva_min: reservaMin });
-  if (error) throw error;
-  return data as Estadisticas;
+export async function estadisticas(reservaMin: number) {
+  const { inicio, fin } = rangoDiaUtc(config.zonaHoraria);
+  return db().estadisticas(reservaMin, inicio, fin);
 }
 
 /** Correos autorizados de un alumno (el de la primera compra pagada + los que agregue el admin). */
 export async function correosAutorizados(alumnoId: string): Promise<string[]> {
-  const { data, error } = await db().from("correos_autorizados").select("email").eq("alumno_id", alumnoId).order("created_at");
-  if (error) throw error;
-  return (data || []).map((f) => f.email as string);
+  return db().correosAutorizados(alumnoId);
 }

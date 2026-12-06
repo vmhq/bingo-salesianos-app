@@ -10,12 +10,11 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "test": "bun test tests/*.test.ts",
-    "test:sql": "bun test tests/sql/*.test.ts",
+    "test:bd": "bun test tests/bd/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.16",
-    "@supabase/supabase-js": "^2.119.0",
     "html5-qrcode": "^2.3.8",
     "next": "^16.4.5",
     "qrcode": "^1.5.4",
@@ -26,11 +25,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "pg": "^8.23.1",
     "typescript": "^7.0.2",
     "wrangler": "^4.157.0"
   },

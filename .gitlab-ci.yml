@@ -1,6 +1,5 @@
 # Revisión automática de cada merge request y de cada push:
-# tipos, pruebas de los módulos puros, pruebas de las funciones SQL contra un Postgres real
-# (aplicando todas las migraciones 0001→N en una base vacía) y build de producción.
+# tipos, pruebas de los módulos puros, pruebas del motor SQLite (en memoria) y build de producción.
 
 workflow:
   rules:
@@ -16,14 +15,7 @@ revisar:
   timeout: 15 minutes
   interruptible: true
 
-  services:
-    # Misma versión mayor que el proyecto de Supabase; se alcanza como host "postgres"
-    - name: postgres:17-alpine
-      alias: postgres
-
   variables:
-    POSTGRES_PASSWORD: postgres
-    DATABASE_URL_PRUEBAS: postgres://postgres:postgres@postgres:5432/postgres
     BUN_INSTALL_CACHE_DIR: $CI_PROJECT_DIR/.bun-cache
 
   cache:
@@ -39,5 +31,5 @@ revisar:
     - bun install --frozen-lockfile
     - bun run typecheck
     - bun run test
-    - bun run test:sql
+    - bun run test:bd
     - bun run build

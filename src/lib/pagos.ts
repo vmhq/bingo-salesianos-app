@@ -10,9 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function obtenerCompra(id: string): Promise<Compra | null> {
   if (!UUID.test(id)) return null;
-  const { data, error } = await db().from("compras").select("*").eq("id", id).maybeSingle();
-  if (error) throw error;
-  return data as Compra | null;
+  return db().obtenerCompra(id);
 }
 
 /** Envía (o reintenta) el correo de una compra pagada. Nunca lanza error. */
@@ -31,13 +29,13 @@ export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
       tipo: compra.tipo_entrada,
       idempotencia: `entrada-${compra.id}`,
     });
-    await db().from("compras").update({ email_enviado_at: new Date().toISOString(), email_error: null }).eq("id", compra.id);
+    await db().marcarCorreoEnviado(compra.id);
     return true;
   } catch (e) {
     if (e instanceof EnvioEnCurso) return false; // otro proceso lo está enviando: no es un error
     const msg = e instanceof Error ? e.message : String(e);
     console.error("Error enviando correo", compraId, msg);
-    await db().from("compras").update({ email_error: msg.slice(0, 500) }).eq("id", compraId);
+    await db().registrarErrorCorreo(compraId, msg);
     return false;
   }
 }
@@ -47,11 +45,7 @@ export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
  * Como el QR es uno por alumno, si al RUT le quedan entradas se envía el nuevo a sus correos autorizados.
  */
 export async function aplicarReembolso(paymentId: string, mpStatus: string): Promise<string> {
-  const { data, error } = await db().rpc("registrar_reembolso", {
-    p_payment_id: paymentId, p_mp_status: mpStatus, p_nuevo_token: randomBytes(16).toString("hex"),
-  });
-  if (error) throw error;
-  const fila = (data as { resultado: string; alumno_afectado: string | null; qr_cambiado: boolean }[])[0];
+  const fila = await db().registrarReembolso(paymentId, mpStatus, randomBytes(16).toString("hex"));
   if (fila.qr_cambiado && fila.alumno_afectado) {
     try {
       const alumno = await resumenPorId(fila.alumno_afectado);
@@ -90,14 +84,10 @@ export async function procesarPago(pago: PagoMP, origen: string): Promise<string
         compra: compra.id, monto: compra.monto, reembolsado: pago.transaction_amount_refunded ?? null, detalle: pago.status_detail ?? null,
       });
     }
-    const { data, error } = await db().rpc("registrar_pago_aprobado", {
-      p_compra_id: compra.id, p_payment_id: paymentId, p_mp_status: pago.status_detail || pago.status,
-    });
-    if (error) throw error;
-    const fila = (data as { resultado: string; compra_id: string }[])[0];
+    const fila = await db().registrarPagoAprobado(compra.id, paymentId, pago.status_detail || pago.status);
     await registrarEvento(origen, paymentId, fila.resultado, { compra: fila.compra_id });
 
-    if (fila.resultado === "nuevo" || fila.resultado === "extra") {
+    if ((fila.resultado === "nuevo" || fila.resultado === "extra") && fila.compra_id) {
       await enviarCorreoCompra(fila.compra_id);
     }
     return fila.resultado;
@@ -111,8 +101,7 @@ export async function procesarPago(pago: PagoMP, origen: string): Promise<string
 
   if ((pago.status === "rejected" || pago.status === "cancelled") && compra.estado === "pendiente") {
     // Se guarda el estado, pero la compra puede volver a intentarse con el mismo link.
-    await db().from("compras").update({ mp_status: pago.status, updated_at: new Date().toISOString() })
-      .eq("id", compra.id).eq("estado", "pendiente");
+    await db().actualizarEstadoPendienteMP(compra.id, pago.status);
   }
   await registrarEvento(origen, paymentId, `estado_${pago.status}`, { compra: compra.id });
   return pago.status;
@@ -152,14 +141,11 @@ export async function conciliarTodo(
 ): Promise<{ modo: ModoConciliacion; revisadas: number; correos: number; expiradas: number }> {
   const op = OPCIONES[modo];
   const hace = (horas: number) => new Date(Date.now() - horas * 3600_000).toISOString();
-  const { data: pendientes, error } = await db()
-    .from("compras").select("id, estado, mp_order_id").in("estado", ["pendiente", "expirado"])
-    .or("mp_preference_id.not.is.null,mp_order_id.not.is.null")
-    .gte("created_at", hace(op.horasCompras))
-    // En el modo rápido se priorizan las más antiguas de la ventana para evitar inanición por ráfagas recientes
-    .order("created_at", { ascending: modo === "rapido" })
-    .limit(op.maxCompras);
-  if (error) throw error;
+  const pendientes = await db().comprasPendientesConciliacion(
+    hace(op.horasCompras),
+    modo === "rapido",
+    op.maxCompras,
+  );
 
   let revisadas = 0;
   const point = await import("./point");
@@ -203,19 +189,17 @@ export async function conciliarTodo(
 
   // En el modo rápido solo se reintentan correos recientes: uno que falla siempre (p. ej. un correo
   // inexistente) no se reintenta cada 10 minutos para siempre; el completo lo sigue intentando a diario.
-  let consultaCorreos = db()
-    .from("compras").select("id").eq("estado", "pagado").eq("qr_retenido", false).is("email_enviado_at", null).not("comprador_email", "is", null);
-  if (op.horasCorreos !== null) consultaCorreos = consultaCorreos.gte("pagado_at", hace(op.horasCorreos));
-  const { data: sinCorreo } = await consultaCorreos.limit(op.maxCorreos);
+  const sinCorreo = await db().comprasSinCorreo(
+    op.horasCorreos !== null ? hace(op.horasCorreos) : null,
+    op.maxCorreos,
+  );
   let correos = 0;
-  for (const c of sinCorreo || []) if (await enviarCorreoCompra(c.id)) correos++;
+  for (const c of sinCorreo) if (await enviarCorreoCompra(c.id)) correos++;
 
   const limite = new Date(Date.now() - 24 * 3600_000).toISOString();
-  const { data: exp } = await db()
-    .from("compras").update({ estado: "expirado", updated_at: new Date().toISOString() })
-    .eq("estado", "pendiente").lt("created_at", limite).select("id");
+  const expiradas = await db().expirarComprasAntiguas(limite);
 
-  return { modo, revisadas, correos, expiradas: exp?.length || 0 };
+  return { modo, revisadas, correos, expiradas };
 }
 
 /** Envía el QR (vigente) a cada correo autorizado del alumno. Devuelve cuántos se enviaron. */
@@ -224,10 +208,7 @@ export async function enviarQrAutorizados(alumnoId: string, motivo = "qr-nuevo")
   if (!alumno) return 0;
   let enviados = 0;
   for (const email of await correosAutorizados(alumnoId)) {
-    const { data } = await db().from("compras").select("comprador_nombre, cantidad, tipo_entrada")
-      .eq("alumno_id", alumnoId).eq("estado", "pagado").eq("comprador_email", email)
-      .order("pagado_at", { ascending: false }).limit(1);
-    const compra = data?.[0];
+    const compra = await db().ultimaCompraPagadaCorreo(alumnoId, email);
     try {
       await enviarCorreoEntrada({
         para: email,

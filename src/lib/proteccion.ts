@@ -3,7 +3,7 @@ import { config } from "./config";
 import { db } from "./db";
 import { enCloudflareWorkers, ipDesdeCabeceras } from "./plataforma";
 
-/** IP del cliente, leída solo de la cabecera que fija la plataforma (Cloudflare o Vercel), no el cliente. */
+/** IP del cliente, leída de la cabecera que fija Cloudflare (o proxy local en desarrollo). */
 export function ipCliente(req: Request): string {
   return ipDesdeCabeceras(req.headers, enCloudflareWorkers());
 }
@@ -13,12 +13,12 @@ export function ipCliente(req: Request): string {
  * ventas por un error del limitador), pero queda en el log.
  */
 export async function permitirPeticion(clave: string, max: number, ventanaMin: number): Promise<boolean> {
-  const { data, error } = await db().rpc("permitir_peticion", { p_clave: clave, p_max: max, p_ventana_min: ventanaMin });
-  if (error) {
+  try {
+    return await db().permitirPeticion(clave, max, ventanaMin);
+  } catch (error) {
     console.error("permitir_peticion", clave, error);
     return true;
   }
-  return data === true;
 }
 
 /** Clave pública de Turnstile para enviar al cliente; vacía si falta cualquiera de las dos variables. */

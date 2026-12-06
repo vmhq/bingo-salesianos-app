@@ -11,9 +11,7 @@ const CLAVE: Record<TipoPrecio, string> = { online: "precio_entrada", presencial
 
 /** Precio vigente (CLP), editable desde /admin. Si no hay valor en la BD usa PRECIO_ENTRADA. */
 export async function precioActual(tipo: TipoPrecio = "online"): Promise<number> {
-  const { data, error } = await db().from("configuracion").select("valor").eq("clave", CLAVE[tipo]).maybeSingle();
-  if (error) throw error;
-  const v = Number(data?.valor);
+  const v = Number(await db().obtenerConfiguracion(CLAVE[tipo]));
   return Number.isInteger(v) && v >= PRECIO_MIN ? v : config.precio;
 }
 
@@ -23,8 +21,5 @@ export async function precios(): Promise<Record<TipoPrecio, number>> {
 }
 
 export async function guardarPrecio(tipo: TipoPrecio, precio: number, quien: string) {
-  const { error } = await db().from("configuracion").upsert({
-    clave: CLAVE[tipo], valor: precio, updated_at: new Date().toISOString(), updated_by: quien,
-  });
-  if (error) throw error;
+  await db().guardarConfiguracion(CLAVE[tipo], precio, quien);
 }

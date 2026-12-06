@@ -17,9 +17,7 @@ let cache: { version: number; hasta: number } | null = null;
 
 export async function versionSesion(forzar = false): Promise<number> {
   if (!forzar && cache && cache.hasta > Date.now()) return cache.version;
-  const { data, error } = await db().from("configuracion").select("valor").eq("clave", "sesion_version").maybeSingle();
-  if (error) throw error;
-  const v = Number(data?.valor ?? 1);
+  const v = Number((await db().obtenerConfiguracion("sesion_version")) ?? 1);
   const version = Number.isInteger(v) ? v : 1;
   cache = { version, hasta: Date.now() + CACHE_MS };
   return version;
@@ -64,9 +62,7 @@ export async function iniciarSesion(rol: Rol, version?: number) {
 
 /** Sube la versión: todas las sesiones abiertas (staff y admin) dejan de servir. Devuelve la nueva versión. */
 export async function cerrarTodasLasSesiones(quien: string): Promise<number> {
-  const { data, error } = await db().rpc("cerrar_todas_las_sesiones", { p_quien: quien });
-  if (error) throw error;
-  const version = Number(data);
+  const version = await db().cerrarTodasLasSesiones(quien);
   cache = { version, hasta: Date.now() + CACHE_MS };
   return version;
 }

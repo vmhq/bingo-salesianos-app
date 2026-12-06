@@ -13,7 +13,7 @@ test("cada Cron Trigger elige su modo; uno desconocido usa el completo", () => {
   assert.equal(modoPorCron(undefined), "completo");
 });
 
-test("la ruta del cron usa el completo salvo que pidan el rápido (Vercel no manda parámetro)", () => {
+test("la ruta del cron usa el completo salvo que pidan el rápido", () => {
   assert.equal(modoPorParametro("rapido"), "rapido");
   assert.equal(modoPorParametro(null), "completo");
   assert.equal(modoPorParametro("cualquiera"), "completo");

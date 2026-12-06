@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { correosAutorizados, db, registrarEvento, resumenPorRut, type Compra } from "@/lib/db";
+import { db, registrarEvento, resumenPorRut } from "@/lib/db";
 import { reembolsarPago } from "@/lib/mercadopago";
 import { enviarCorreoCompra, enviarQrAutorizados, obtenerCompra, procesarPaymentId } from "@/lib/pagos";
 import { avisoEntradasUsadas, motivoNoReembolsable } from "@/lib/reembolso";
@@ -13,26 +13,7 @@ export const dynamic = "force-dynamic";
 
 /** Ficha de un RUT: datos del alumno, correos autorizados y compras (para corregir a mano). */
 async function ficha(rut: string) {
-  const alumno = await resumenPorRut(rut);
-  if (!alumno) return null;
-  const [correos, { data: compras, error }] = await Promise.all([
-    correosAutorizados(alumno.id),
-    db().from("compras")
-      .select("id, created_at, comprador_nombre, comprador_email, cantidad, monto, estado, medio_pago, tipo_entrada, qr_retenido, email_enviado_at, mp_payment_id")
-      .eq("alumno_id", alumno.id).order("created_at", { ascending: false }).limit(100),
-  ]);
-  if (error) throw error;
-  return {
-    alumno: {
-      id: alumno.id, rut: alumno.rut, nombre: alumno.nombre, curso: alumno.curso,
-      qr: alumno.qr_token.slice(-6), pagadas: alumno.pagadas, presenciales: alumno.presenciales,
-      entregadas: alumno.entregadas, ingresados: alumno.ingresados,
-    },
-    correos,
-    compras: (compras || []) as Pick<Compra,
-      "id" | "created_at" | "comprador_nombre" | "comprador_email" | "cantidad" | "monto" | "estado" |
-      "medio_pago" | "tipo_entrada" | "qr_retenido" | "email_enviado_at" | "mp_payment_id">[],
-  };
+  return db().fichaAlumno(rut);
 }
 
 export async function GET(req: Request) {
@@ -72,32 +53,18 @@ export async function POST(req: Request) {
   let mensaje = "";
   switch (d.accion) {
     case "agregar_correo": {
-      const { error } = await db().from("correos_autorizados")
-        .upsert({ alumno_id: alumno.id, email: d.email, origen: "admin", agregado_por: "admin" }, { ignoreDuplicates: true });
-      if (error) throw error;
-      // Libera las compras retenidas de ese correo y les envía el QR
-      const { data: liberadas } = await db().from("compras")
-        .update({ qr_retenido: false, updated_at: new Date().toISOString() })
-        .eq("alumno_id", alumno.id).eq("comprador_email", d.email).eq("qr_retenido", true).select("id");
+      const { liberadas } = await db().agregarCorreoAutorizado(alumno.id, d.email, "admin");
       let enviados = 0;
-      for (const c of liberadas || []) if (await enviarCorreoCompra(c.id)) enviados++;
-      mensaje = `Correo autorizado.${liberadas?.length ? ` ${liberadas.length} compra(s) liberada(s), ${enviados} QR enviado(s).` : ""}`;
+      for (const id of liberadas) if (await enviarCorreoCompra(id)) enviados++;
+      mensaje = `Correo autorizado.${liberadas.length ? ` ${liberadas.length} compra(s) liberada(s), ${enviados} QR enviado(s).` : ""}`;
       break;
     }
     case "quitar_correo": {
-      const { error } = await db().from("correos_autorizados").delete().eq("alumno_id", alumno.id).eq("email", d.email);
-      if (error) throw error;
-      // Sin esto, el enlace de su compra seguiría mostrando el QR vigente y sumando en puerta
-      const { error: errRetener } = await db().from("compras")
-        .update({ qr_retenido: true, updated_at: new Date().toISOString() })
-        .eq("alumno_id", alumno.id).eq("comprador_email", d.email).eq("estado", "pagado");
-      if (errRetener) throw errRetener;
-      // Rota el QR automáticamente para que el correo removido pierda acceso inmediato al QR anterior
-      const { error: errQr } = await db().from("alumnos")
-        .update({ qr_token: randomBytes(16).toString("hex") })
-        .eq("id", alumno.id);
-      if (errQr) throw errQr;
-      const actualizado = await resumenPorRut(rut);
+      const { alumno: actualizado } = await db().quitarCorreoAutorizado(
+        alumno.id,
+        d.email,
+        randomBytes(16).toString("hex"),
+      );
       const enviados = actualizado && actualizado.pagadas + actualizado.presenciales > 0
         ? await enviarQrAutorizados(alumno.id, "qr-correo-quitado")
         : 0;
@@ -106,8 +73,7 @@ export async function POST(req: Request) {
       break;
     }
     case "regenerar_qr": {
-      const { error } = await db().from("alumnos").update({ qr_token: randomBytes(16).toString("hex") }).eq("id", alumno.id);
-      if (error) throw error;
+      await db().regenerarQrAlumno(alumno.id, randomBytes(16).toString("hex"));
       const enviados = d.enviar ? await enviarQrAutorizados(alumno.id) : 0;
       mensaje = `QR nuevo generado: el anterior ya no sirve.${d.enviar ? ` Enviado a ${enviados} correo(s) autorizado(s).` : ""}`;
       break;
@@ -143,15 +109,15 @@ export async function POST(req: Request) {
       break;
     }
     case "editar_alumno": {
-      const { error } = await db().from("alumnos").update({ nombre: d.nombre, curso: d.curso }).eq("id", alumno.id);
-      if (error) throw error;
+      await db().editarAlumno(alumno.id, d.nombre, d.curso);
       mensaje = "Datos del alumno actualizados.";
       break;
     }
   }
-  await db().from("eventos_pago").insert({
-    origen: "admin", payment_id: null, resultado: `admin_${d.accion}`,
-    detalle: { alumno: alumno.id, ...("email" in d ? { email: d.email } : {}), ...("compraId" in d ? { compra: d.compraId } : {}) },
+  await registrarEvento("admin", null, `admin_${d.accion}`, {
+    alumno: alumno.id,
+    ...("email" in d ? { email: d.email } : {}),
+    ...("compraId" in d ? { compra: d.compraId } : {}),
   });
   return NextResponse.json({ ok: true, mensaje, ...(await ficha(rut)) });
 }

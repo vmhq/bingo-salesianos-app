@@ -59,6 +59,19 @@ export function utcALocal(iso: string, zona: string): string {
   return `${String(p.anio).padStart(4, "0")}-${dos(p.mes)}-${dos(p.dia)}T${dos(p.hora)}:${dos(p.minuto)}`;
 }
 
+/** Rango UTC [inicio, fin) del día calendario actual en `zona` (respeta horario de verano/invierno). */
+export function rangoDiaUtc(zona: string, ahora = Date.now()): { inicio: string; fin: string } {
+  const p = partesEnZona(ahora, zona);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  const inicio = localAUtc(`${String(p.anio).padStart(4, "0")}-${dos(p.mes)}-${dos(p.dia)}T00:00`, zona)!;
+  const manana = new Date(Date.UTC(p.anio, p.mes - 1, p.dia + 1));
+  const fin = localAUtc(
+    `${String(manana.getUTCFullYear()).padStart(4, "0")}-${dos(manana.getUTCMonth() + 1)}-${dos(manana.getUTCDate())}T00:00`,
+    zona,
+  )!;
+  return { inicio, fin };
+}
+
 /** Normaliza lo guardado en la BD: un valor que no sea una fecha válida se trata como no definido. */
 export function leerPeriodo(valor: unknown): PeriodoVenta {
   const v = (valor ?? {}) as { inicio?: unknown; termino?: unknown };

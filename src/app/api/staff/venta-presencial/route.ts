@@ -47,17 +47,27 @@ export async function POST(req: Request) {
   }
 
   const precio = await precioActual("presencial");
-  const { data, error } = await db().rpc("registrar_venta_presencial", {
-    p_compra_id: d.id, p_rut: rut, p_alumno_nombre: d.alumnoNombre, p_curso: d.curso,
-    p_cantidad: d.cantidad, p_precio: precio, p_comprador_nombre: d.compradorNombre,
-    p_email: rut ? d.email : "", p_telefono: d.telefono, p_medio: d.medio, p_referencia: d.referencia,
-    p_staff: `${rol}${d.puesto ? `:${d.puesto}` : ""}`, p_ingresar: d.ingresar,
-  });
-  if (error) {
+  let fila: { resultado: "nuevo" | "duplicado"; compra_id: string; alumno_id: string | null };
+  try {
+    fila = await db().registrarVentaPresencial({
+      compraId: d.id,
+      rut,
+      alumnoNombre: d.alumnoNombre,
+      curso: d.curso,
+      cantidad: d.cantidad,
+      precio,
+      compradorNombre: d.compradorNombre,
+      email: rut ? d.email : "",
+      telefono: d.telefono,
+      medio: d.medio,
+      referencia: d.referencia,
+      staff: `${rol}${d.puesto ? `:${d.puesto}` : ""}`,
+      ingresar: d.ingresar,
+    });
+  } catch (error) {
     console.error("registrar_venta_presencial", error);
     return NextResponse.json({ error: "No se pudo registrar la venta. Intenta de nuevo." }, { status: 500 });
   }
-  const fila = (data as { resultado: string; compra_id: string; alumno_id: string | null }[])[0];
 
   let correo: "enviado" | "sin_correo" | "error" | "ya_registrada" | "retenido" = "sin_correo";
   if (fila.resultado === "duplicado") correo = "ya_registrada";

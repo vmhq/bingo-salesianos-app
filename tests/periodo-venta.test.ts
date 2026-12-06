@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  errorPeriodo, estadoVenta, formatearFechaCorta, leerPeriodo, localAUtc, mensajeVenta, PERIODO_VACIO, resolverZona, utcALocal, ZONA_POR_DEFECTO,
+  errorPeriodo, estadoVenta, formatearFechaCorta, leerPeriodo, localAUtc, mensajeVenta, PERIODO_VACIO, rangoDiaUtc, resolverZona, utcALocal, ZONA_POR_DEFECTO,
 } from "../src/lib/periodo-venta.ts";
 
 const Z = "America/Santiago";
@@ -85,4 +85,15 @@ test("los mensajes muestran la hora de la zona", () => {
 test("la fecha corta usa la hora de la zona", () => {
   assert.equal(formatearFechaCorta("2028-02-02T01:21:00.000Z", Z), "01-02-2028, 22:21");
   assert.equal(formatearFechaCorta("2026-11-10T12:05:00.000Z", Z), "10-11-2026, 09:05");
+});
+
+test("rangoDiaUtc calcula [inicio, fin) del día local en verano e invierno", () => {
+  assert.deepEqual(rangoDiaUtc(Z, Date.parse("2026-11-10T15:00:00.000Z")), {
+    inicio: "2026-11-10T03:00:00.000Z",
+    fin: "2026-11-11T03:00:00.000Z",
+  });
+  assert.deepEqual(rangoDiaUtc(Z, Date.parse("2026-06-10T15:00:00.000Z")), {
+    inicio: "2026-06-10T04:00:00.000Z",
+    fin: "2026-06-11T04:00:00.000Z",
+  });
 });

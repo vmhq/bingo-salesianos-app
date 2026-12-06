@@ -20,9 +20,9 @@ test("rechaza montos sobre el máximo o no enteros", () => {
   assert.notEqual(errorMontoPoint(1500.5), null);
 });
 
-test("MAX_CANTIDAD_COMPRA coincide con el check de la tabla compras en SQL", () => {
-  const sql = readFileSync(new URL("../supabase/migrations/0001_esquema.sql", import.meta.url), "utf8");
+test("MAX_CANTIDAD_COMPRA coincide con el check de la tabla compras en el esquema SQLite", () => {
+  const sql = readFileSync(new URL("../src/bd/esquema.ts", import.meta.url), "utf8");
   const m = sql.match(/check\s*\(\s*cantidad\s+between\s+1\s+and\s+(\d+)\s*\)/i);
-  assert.ok(m, "no se encontró el check de cantidad en 0001_esquema.sql");
+  assert.ok(m, "no se encontró el check de cantidad en src/bd/esquema.ts");
   assert.equal(MAX_CANTIDAD_COMPRA, Number(m[1]));
 });

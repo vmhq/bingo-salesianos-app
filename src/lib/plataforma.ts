@@ -6,10 +6,10 @@ export function enCloudflareWorkers(): boolean {
 }
 
 /**
- * IP del cliente según la plataforma. Solo se confía en la cabecera que fija la propia plataforma,
- * porque las demás las puede inventar el cliente (y saltarse el límite de peticiones):
- * - Cloudflare: cf-connecting-ip (Cloudflare la sobrescribe siempre; NO borra un x-real-ip falso).
- * - Vercel: x-real-ip / x-forwarded-for (las fija Vercel).
+ * IP del cliente según el entorno. En Cloudflare solo se confía en `cf-connecting-ip`, porque
+ * Cloudflare la sobrescribe siempre y NO borra un `x-real-ip` inventado por el cliente (que
+ * permitiría saltarse el límite de peticiones). En desarrollo local (`next dev`) se aceptan las
+ * cabeceras habituales de proxy local.
  */
 export function ipDesdeCabeceras(cabeceras: { get(nombre: string): string | null }, enCloudflare: boolean): string {
   const ip = enCloudflare

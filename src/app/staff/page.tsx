@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { config } from "@/lib/config";
-import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
+import { db, estadisticas, NOMBRE_MEDIO, type CompraConAlumno } from "@/lib/db";
+import { rangoDiaUtc } from "@/lib/periodo-venta";
 import { precios } from "@/lib/precio";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
@@ -18,18 +19,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return { title: tab === "presencial" ? "Venta presencial" : "Escáner" };
 }
 
-/** Medianoche de hoy en Chile (respeta horario de verano/invierno) */
-function inicioDiaSantiago(): Date {
-  const partes = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", timeZoneName: "longOffset",
-    }).formatToParts(new Date()).map((p) => [p.type, p.value]),
-  );
-  const offset = (partes.timeZoneName || "GMT-03:00").replace("GMT", "") || "+00:00";
-  return new Date(`${partes.year}-${partes.month}-${partes.day}T00:00:00${offset}`);
-}
-
-type FilaCompra = Compra & { alumnos: { rut: string; nombre: string; curso: string } | null };
+type FilaCompra = CompraConAlumno;
 
 function Pestanas({ tab }: { tab?: string }) {
   return (
@@ -49,18 +39,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     return <Escaner><Pestanas tab={tab} /></Escaner>;
   }
 
-  const inicioHoy = inicioDiaSantiago();
-  const [s, precio, { data: ventasHoy }] = await Promise.all([
+  const { inicio: inicioHoy } = rangoDiaUtc(config.zonaHoraria);
+  const [s, precio, ventasHoy] = await Promise.all([
     estadisticas(config.reservaMin),
     precios(),
-    db()
-      .from("compras")
-      .select("*, alumnos(rut, nombre, curso)")
-      .eq("estado", "pagado")
-      .in("medio_pago", ["efectivo", "pos"])
-      .gte("pagado_at", inicioHoy.toISOString())
-      .order("pagado_at", { ascending: false })
-      .limit(200),
+    db().ventasPresencialesDesde(inicioHoy, 200),
   ]);
   const hoy = s.hoy_por_medio;
   const ef = hoy.efectivo ?? { entradas: 0, monto: 0, ventas: 0 };

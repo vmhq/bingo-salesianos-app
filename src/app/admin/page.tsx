@@ -47,38 +47,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     </>
   );
 
-  let consulta = db()
-    .from("compras")
-    .select("*, alumnos(rut, nombre, curso)")
-    .order("created_at", { ascending: false })
-    .limit(100);
-  const busqueda = q.trim();
-  if (busqueda) {
-    const limpio = busqueda.replace(/[^0-9kK]/g, "").toUpperCase();
-    if (/^\d{6,9}[0-9K]?$/.test(limpio)) {
-      // Para filtrar por RUT se necesita unión interna con alumnos
-      consulta = db().from("compras").select("*, alumnos!inner(rut, nombre, curso)")
-        .order("created_at", { ascending: false }).limit(100)
-        .ilike("alumnos.rut", `${limpio.slice(0, -1)}%`);
-    }
-    else consulta = consulta.ilike("comprador_email", `%${busqueda.replace(/[%_,()\\]/g, "")}%`);
-  }
-  const { data: compras } = await consulta;
-
-  const { count: loginFallidos } = await db()
-    .from("intentos_login").select("id", { count: "exact", head: true })
-    .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString());
-
-  const { data: retenidas } = await db()
-    .from("compras").select("*, alumnos(rut, nombre, curso)")
-    .eq("estado", "pagado").eq("qr_retenido", true)
-    .order("pagado_at", { ascending: false }).limit(50);
-
-  const { data: eventos } = await db()
-    .from("eventos_pago").select("*")
-    .in("resultado", ["firma_invalida", "firma_vencida", "monto_invalido", "reembolso_parcial", "login_rafaga_global", "sin_compra", "error"])
-    .gte("recibido_at", new Date(Date.now() - 3 * 24 * 3600_000).toISOString())
-    .order("recibido_at", { ascending: false }).limit(10);
+  const { compras, loginFallidos, retenidas, eventos } = await db().datosPanelAdmin(
+    q,
+    new Date(Date.now() - 24 * 3600_000).toISOString(),
+    new Date(Date.now() - 3 * 24 * 3600_000).toISOString(),
+  );
 
 
   return (

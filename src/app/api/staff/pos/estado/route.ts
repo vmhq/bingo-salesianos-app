@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db, resumenPorId, type Compra } from "@/lib/db";
+import { db, resumenPorId } from "@/lib/db";
 import { obtenerOrden, procesarOrden, type EstadoCobro } from "@/lib/point";
 import { exigirRol } from "@/lib/sesion";
 
@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get("compra") || "";
   if (!UUID.test(id)) return NextResponse.json({ error: "Compra inválida" }, { status: 400 });
 
-  let { data: compra } = await db().from("compras").select("*").eq("id", id).maybeSingle<Compra>();
+  let compra = await db().obtenerCompra(id);
   if (!compra) return NextResponse.json({ error: "No existe" }, { status: 404 });
 
   let estado: EstadoCobro = compra.estado === "pagado" ? "pagado" : compra.estado === "pendiente" ? "esperando" : "cancelado";
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       console.error("estado pos", e);
       return NextResponse.json({ estado: "esperando", aviso: "Sin respuesta de Mercado Pago, reintentando…" });
     }
-    compra = (await db().from("compras").select("*").eq("id", id).single<Compra>()).data!;
+    compra = (await db().obtenerCompra(id))!;
   }
 
   if (estado !== "pagado") return NextResponse.json({ estado }, { headers: { "Cache-Control": "no-store" } });

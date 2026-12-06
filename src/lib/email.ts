@@ -96,8 +96,12 @@ export class EnvioEnCurso extends Error {
  * es preferible un correo repetido a uno que no llega.
  */
 async function enviarUnaVez(clave: string, mensaje: Mensaje) {
-  const { data: reserva, error } = await db().rpc("reservar_correo", { p_clave: clave });
-  if (error) console.error("reservar_correo", clave, error);
+  let reserva: "reservado" | "enviado" | "en_curso" | null = null;
+  try {
+    reserva = await db().reservarCorreo(clave);
+  } catch (error) {
+    console.error("reservar_correo", clave, error);
+  }
   if (reserva === "enviado") return;
   if (reserva === "en_curso") throw new EnvioEnCurso(clave);
   const reservado = reserva === "reservado";
@@ -112,8 +116,11 @@ async function enviarUnaVez(clave: string, mensaje: Mensaje) {
 }
 
 async function terminar(clave: string, ok: boolean, proveedor?: string) {
-  const { error } = await db().rpc("terminar_correo", { p_clave: clave, p_ok: ok, p_proveedor: proveedor ?? null });
-  if (error) console.error("terminar_correo", clave, error);
+  try {
+    await db().terminarCorreo(clave, ok, proveedor ?? null);
+  } catch (error) {
+    console.error("terminar_correo", clave, error);
+  }
 }
 
 /** Cloudflare Email Service si está disponible; si falla (cuota diaria, beta, dominio), Resend de respaldo. */
@@ -150,7 +157,7 @@ async function enviarResend(mensaje: Mensaje, clave: string) {
 
 type BindingCorreo = { send(mensaje: ReturnType<typeof mensajeCloudflare>): Promise<{ messageId: string }> };
 
-/** Binding send_email "EMAIL" de wrangler.jsonc. Fuera de Cloudflare (Vercel, next dev) no existe. */
+/** Binding send_email "EMAIL" de wrangler.jsonc. En `next dev` (fuera de Cloudflare) no existe. */
 function bindingCorreo(): BindingCorreo | null {
   try {
     const env = getCloudflareContext().env as { EMAIL?: BindingCorreo };

@@ -21,10 +21,7 @@ function num(nombre: string, def: number): number {
 
 export const config = {
   get baseUrl(): string {
-    const url =
-      process.env.BASE_URL ||
-      (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
-      "";
+    const url = process.env.BASE_URL || "";
     // En Cloudflare no hay URL automática: sin BASE_URL los QR apuntarían a localhost
     if (!url && enCloudflareWorkers()) throw new Error("Falta la variable de entorno BASE_URL");
     return (url || "http://localhost:3000").replace(/\/$/, "");
@@ -53,8 +50,6 @@ export const config = {
   get zonaHoraria(): string {
     return resolverZona(process.env.ZONA_HORARIA);
   },
-  supabaseUrl: () => req("SUPABASE_URL"),
-  supabaseSecret: () => req("SUPABASE_SECRET_KEY"),
   mpAccessToken: () => req("MP_ACCESS_TOKEN"),
   mpWebhookSecret: () => process.env.MP_WEBHOOK_SECRET || "",
   /** Respaldo de Cloudflare Email (o el único proveedor fuera de Cloudflare) */

@@ -2,7 +2,7 @@
 //
 // - rápido: cada 10 minutos, solo lo reciente. Recupera pronto un pago cuyo webhook se perdió
 //   (y cuyo comprador cerró la pestaña antes de volver) y reintenta los correos recién fallados.
-// - completo: una vez al día, los últimos 3 días, como siempre. También lo usan el botón de /admin y Vercel.
+// - completo: una vez al día, los últimos 3 días, como siempre. También lo usa el botón de /admin.
 
 export type ModoConciliacion = "rapido" | "completo";
 
@@ -35,7 +35,7 @@ export function modoPorCron(cron: string | undefined): ModoConciliacion {
   return cron === CRON_RAPIDO ? "rapido" : "completo";
 }
 
-/** Modo pedido a la ruta del cron (?modo=rapido). Sin parámetro o desconocido, el completo (como el cron de Vercel). */
+/** Modo pedido a la ruta del cron (?modo=rapido). Sin parámetro o desconocido, el completo. */
 export function modoPorParametro(valor: string | null | undefined): ModoConciliacion {
   return valor === "rapido" ? "rapido" : "completo";
 }

@@ -110,7 +110,7 @@ async function registrarCambioOrden(compra: Compra, orden: OrdenMP, origen: stri
   const pago = orden.transactions?.payments?.[0];
   const firma = [orden.status, orden.status_detail, pago?.status, pago?.status_detail].filter(Boolean).join(":").slice(0, 200);
   if (!firma || firma === compra.mp_status) return;
-  await db().from("compras").update({ mp_status: firma }).eq("id", compra.id).eq("estado", "pendiente");
+  await db().actualizarEstadoPendienteMP(compra.id, firma);
   await registrarEvento(origen, `ord:${orden.id}`, `estado:${orden.status}`, { compra: compra.id, orden });
 }
 
@@ -120,9 +120,7 @@ async function registrarCambioOrden(compra: Compra, orden: OrdenMP, origen: stri
  */
 export async function procesarOrden(orden: OrdenMP, origen: string): Promise<EstadoCobro> {
   const compraId = orden.external_reference || "";
-  const { data: compra } = UUID.test(compraId)
-    ? await db().from("compras").select("*").eq("id", compraId).maybeSingle<Compra>()
-    : { data: null };
+  const compra = UUID.test(compraId) ? await db().obtenerCompra(compraId) : null;
   if (!compra) {
     await registrarEvento(origen, `ord:${orden.id}`, "sin_compra", { status: orden.status });
     return "rechazado";
@@ -149,20 +147,18 @@ export async function procesarOrden(orden: OrdenMP, origen: string): Promise<Est
       await registrarEvento(origen, `ord:${orden.id}`, "monto_invalido", { compra: compra.id, esperado: compra.monto, pedido, pagado });
       return "error_monto";
     }
-    const { data, error } = await db().rpc("registrar_pago_aprobado", {
-      p_compra_id: compra.id, p_payment_id: `ord:${orden.id}`, p_mp_status: orden.status_detail || st,
-    });
-    if (error) throw error;
-    const fila = (data as { resultado: string; compra_id: string }[])[0];
+    const fila = await db().registrarPagoAprobado(compra.id, `ord:${orden.id}`, orden.status_detail || st);
     await registrarEvento(origen, `ord:${orden.id}`, fila.resultado, { compra: fila.compra_id, medio: "pos" });
-    if (fila.resultado === "nuevo") await enviarCorreoCompra(fila.compra_id);
+    if (fila.resultado === "nuevo" && fila.compra_id) await enviarCorreoCompra(fila.compra_id);
     return "pagado";
   }
 
   if (FINALES_FALLIDOS[st]) {
-    await db().from("compras")
-      .update({ estado: "expirado", mp_status: `${st}${orden.status_detail ? `:${orden.status_detail}` : ""}`, updated_at: new Date().toISOString() })
-      .eq("id", compra.id).eq("estado", "pendiente");
+    await db().marcarCompraExpirada(
+      compra.id,
+      `${st}${orden.status_detail ? `:${orden.status_detail}` : ""}`,
+      true,
+    );
     return FINALES_FALLIDOS[st];
   }
   if (st === "action_required") return "accion_requerida";

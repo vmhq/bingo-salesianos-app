@@ -24,8 +24,10 @@ export async function POST(req: Request) {
   // Si Turnstile está activo (cada intento ya pasó verificación humana), se amplía el tope global
   // para evitar que un atacante bloquee el acceso de todo el staff el día del evento.
   const maxGlobal = captchaActivo() ? 500 : 100;
-  const { data: permiso, error } = await db().rpc("intento_login", { p_ip: ip, p_max_global: maxGlobal });
-  if (error) {
+  let permiso: "ok" | "bloqueado_ip" | "bloqueado_global";
+  try {
+    permiso = await db().intentoLogin(ip, 10, maxGlobal);
+  } catch (error) {
     console.error("intento_login", error);
     return NextResponse.json({ error: "No se pudo verificar. Intenta de nuevo." }, { status: 503 });
   }
@@ -45,7 +47,7 @@ export async function POST(req: Request) {
     : p && igualSeguro(p, config.staffPassword()) ? "staff" : null;
   if (!rol) return NextResponse.json({ error: "Contraseña incorrecta" }, { status: 401 });
 
-  await db().rpc("login_exitoso", { p_ip: ip });
+  await db().loginExitoso(ip);
   await iniciarSesion(rol);
   return NextResponse.json({ ok: true, rol });
 }

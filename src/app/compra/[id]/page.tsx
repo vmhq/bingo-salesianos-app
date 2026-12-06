@@ -49,10 +49,12 @@ export default async function CompraPage({
   // y dentro de los primeros 30 minutos tras pagar. Después va solo por correo.
   let qrEnPantalla = false;
   if (alumno && compra.estado === "pagado") {
-    const { data: pagadas, error } = await db()
-      .from("compras").select("id, pagado_at").eq("alumno_id", alumno.id).eq("estado", "pagado");
-    if (error) console.error("compra: pagadas del alumno", error);
-    else qrEnPantalla = qrVisibleEnRetorno(compra, pagadas || []);
+    try {
+      const pagadas = await db().comprasPagadasDeAlumno(alumno.id);
+      qrEnPantalla = qrVisibleEnRetorno(compra, pagadas);
+    } catch (error) {
+      console.error("compra: pagadas del alumno", error);
+    }
   }
   const fallo = sp.status === "rejected" || sp.status === "failure" || sp.collection_status === "rejected";
 

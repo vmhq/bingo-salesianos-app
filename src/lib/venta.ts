@@ -6,16 +6,11 @@ import { estadoVenta, leerPeriodo, type EstadoVenta, type PeriodoVenta } from ".
 const CLAVE = "venta_periodo";
 
 export async function periodoVenta(): Promise<PeriodoVenta> {
-  const { data, error } = await db().from("configuracion").select("valor").eq("clave", CLAVE).maybeSingle();
-  if (error) throw error;
-  return leerPeriodo(data?.valor);
+  return leerPeriodo(await db().obtenerConfiguracion(CLAVE));
 }
 
 export async function guardarPeriodoVenta(periodo: PeriodoVenta, quien: string) {
-  const { error } = await db().from("configuracion").upsert({
-    clave: CLAVE, valor: periodo, updated_at: new Date().toISOString(), updated_by: quien,
-  });
-  if (error) throw error;
+  await db().guardarConfiguracion(CLAVE, periodo, quien);
 }
 
 /** Estado de la venta online según VENTAS_ABIERTAS y las fechas de /admin. */

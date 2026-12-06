@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db, type Compra } from "@/lib/db";
+import { db } from "@/lib/db";
 import { cancelarOrden, ErrorMP, obtenerOrden, procesarOrden } from "@/lib/point";
 import { exigirRol } from "@/lib/sesion";
 
@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   if (!(await exigirRol("staff"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
   const { compra: id } = (await req.json().catch(() => ({}))) as { compra?: string };
   if (!id || !UUID.test(id)) return NextResponse.json({ error: "Compra inválida" }, { status: 400 });
-  const { data: compra } = await db().from("compras").select("*").eq("id", id).maybeSingle<Compra>();
+  const compra = await db().obtenerCompra(id);
   if (!compra?.mp_order_id) return NextResponse.json({ error: "Cobro no encontrado" }, { status: 404 });
   if (compra.estado === "pagado") return NextResponse.json({ estado: "pagado" });
 

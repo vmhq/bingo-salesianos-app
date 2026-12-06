@@ -3,18 +3,25 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "salesianos-bingo",
-  // Worker propio: reutiliza el de OpenNext y agrega el cron (ver worker-cloudflare.ts)
+  // Worker propio: reutiliza el de OpenNext, exporta el Durable Object BingoDB y agrega el cron (ver worker-cloudflare.ts)
   "main": "worker-cloudflare.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "salesianos-bingo" }],
+  // Base de datos SQLite transaccional en un Durable Object único
+  "durable_objects": {
+    "bindings": [{ "name": "BINGO_DB", "class_name": "BingoDB" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["BingoDB"] }
+  ],
   // El dominio personalizado se configura en el panel de Cloudflare (Workers → Settings → Domains & Routes)
   // o al desplegar con --domain para no fijar dominios personales en git.
   // Cloudflare Email Service (correo principal; Resend queda de respaldo)
   "send_email": [{ "name": "EMAIL" }],
-  // Conciliación (reemplaza al cron de vercel.json). Hora UTC. Deben coincidir con CRON_RAPIDO y
-  // CRON_COMPLETO de src/lib/conciliacion.ts: cada 10 minutos lo reciente, y a diario los últimos 3 días.
+  // Conciliación en hora UTC. Deben coincidir con CRON_RAPIDO y CRON_COMPLETO de src/lib/conciliacion.ts:
+  // cada 10 minutos lo reciente, y a diario los últimos 3 días.
   "triggers": { "crons": ["*/10 * * * *", "5 9 * * *"] },
   "observability": { "enabled": true },
   // Conserva todas las variables y secretos configurados en el panel de Cloudflare al desplegar

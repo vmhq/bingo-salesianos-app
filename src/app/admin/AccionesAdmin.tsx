@@ -31,7 +31,7 @@ export default function AccionesAdmin() {
       const r = await fetch("/api/admin/sesiones", { method: "POST" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
-      setMsg("✅ Sesiones cerradas. Si cambiaste una contraseña, recuerda actualizar el secreto en Cloudflare (o redesplegar en Vercel).");
+      setMsg("✅ Sesiones cerradas. Si cambiaste una contraseña, recuerda actualizar el secreto en Cloudflare.");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Error");
     } finally {
@@ -47,6 +47,7 @@ export default function AccionesAdmin() {
           {cargando ? "Conciliando…" : "🔄 Conciliar con Mercado Pago"}
         </button>
         <a className="btn sec pequeno" href="/api/admin/export">⬇️ Descargar lista de pagados (CSV)</a>
+        <a className="btn sec pequeno" href="/api/admin/respaldo">💾 Descargar respaldo BD (JSON)</a>
         <button className="btn sec pequeno" onClick={cerrarSesiones} disabled={cargando}>🚪 Cerrar todas las sesiones</button>
       </div>
       {msg && <div className="aviso">{msg}</div>}

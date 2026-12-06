@@ -58,10 +58,8 @@ export async function POST(req: Request) {
       // (reembolsado), se responde 200 sin alarma. Jamás se consulta la BD con una firma inválida
       // (evita oráculo de pagos) ni se silencia una compra 'pagado' (podría ser un aviso tardío de reembolso).
       if (vencida) {
-        const columna = tipo === "order" ? "mp_order_id" : "mp_payment_id";
-        const { data: existente } = await db()
-          .from("compras").select("id").eq("estado", "reembolsado").eq(columna, dataId).maybeSingle();
-        if (existente) return NextResponse.json({ ok: true, resultado: "ya_registrado" });
+        const yaReembolsada = await db().compraReembolsadaPorExterno(tipo, dataId);
+        if (yaReembolsada) return NextResponse.json({ ok: true, resultado: "ya_registrado" });
       }
 
       // Diagnóstico (sin datos secretos), limitado por IP para evitar inundar eventos_pago y tapar alertas reales

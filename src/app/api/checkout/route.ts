@@ -72,13 +72,13 @@ export async function POST(req: Request) {
 
   // Si el RUT ya tiene compras pagadas, solo se puede volver a comprar con un correo autorizado
   // (evita que un tercero pague 1 entrada con el RUT de otro alumno y reciba su QR).
-  const { data: existente, error: errAlumno } = await db()
-    .from("alumnos").select("id, correos_autorizados(email)").eq("rut", rut).maybeSingle();
-  if (errAlumno) {
+  let autorizados: string[];
+  try {
+    autorizados = await db().correosAutorizadosPorRut(rut);
+  } catch (errAlumno) {
     console.error("checkout correos", errAlumno);
     return NextResponse.json({ error: "No pudimos crear la compra. Intenta nuevamente." }, { status: 500 });
   }
-  const autorizados = ((existente?.correos_autorizados as { email: string }[] | undefined) || []).map((c) => c.email);
   if (autorizados.length > 0 && !autorizados.includes(datos.email)) {
     return NextResponse.json({
       // Sin pistas del correo registrado: ayudarían a un tercero a adivinarlo
@@ -89,21 +89,22 @@ export async function POST(req: Request) {
 
   const precio = await precioActual();
 
-  const { data: compraId, error } = await db().rpc("crear_compra", {
-    p_rut: rut,
-    p_alumno_nombre: datos.alumnoNombre,
-    p_curso: datos.curso,
-    p_cantidad: datos.cantidad,
-    p_precio: precio,
-    p_comprador_nombre: datos.compradorNombre,
-    p_email: datos.email,
-    p_telefono: datos.telefono,
-    p_max: 0, // sin tope de entradas
-    p_reserva_min: config.reservaMin,
-  });
-
-  if (error) {
-    if (error.message?.includes("AGOTADO")) {
+  let compraId: string;
+  try {
+    compraId = await db().crearCompra({
+      rut,
+      alumnoNombre: datos.alumnoNombre,
+      curso: datos.curso,
+      cantidad: datos.cantidad,
+      precio,
+      compradorNombre: datos.compradorNombre,
+      email: datos.email,
+      telefono: datos.telefono,
+      max: 0, // sin tope de entradas
+      reservaMin: config.reservaMin,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("AGOTADO")) {
       return NextResponse.json({ error: "No quedan suficientes entradas disponibles 😔" }, { status: 409 });
     }
     console.error("crear_compra", error);
@@ -112,18 +113,18 @@ export async function POST(req: Request) {
 
   try {
     const pref = await crearPreferencia({
-      compraId: compraId as string,
+      compraId,
       cantidad: datos.cantidad,
       precio,
       compradorNombre: datos.compradorNombre,
       compradorEmail: datos.email,
       rut,
     });
-    await db().from("compras").update({ mp_preference_id: pref.id }).eq("id", compraId);
+    await db().guardarPreferenciaMP(compraId, pref.id);
     return NextResponse.json({ url: pref.init_point, compraId });
   } catch (e) {
     console.error("crearPreferencia", e);
-    await db().from("compras").update({ estado: "expirado" }).eq("id", compraId);
+    await db().marcarCompraExpirada(compraId);
     return NextResponse.json({ error: "Mercado Pago no respondió. Intenta en unos minutos." }, { status: 502 });
   }
 }

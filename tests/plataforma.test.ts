@@ -10,7 +10,7 @@ test("en Cloudflare usa solo cf-connecting-ip e ignora un x-real-ip falso", () =
   assert.equal(ipDesdeCabeceras(cab({ "x-real-ip": "1.1.1.1" }), true), "desconocida");
 });
 
-test("en Vercel usa x-real-ip y luego el primer x-forwarded-for, ignorando cf-connecting-ip", () => {
+test("en desarrollo local (fuera de Cloudflare) usa x-real-ip y luego el primer x-forwarded-for", () => {
   assert.equal(ipDesdeCabeceras(cab({ "x-real-ip": "200.1.2.3", "cf-connecting-ip": "1.1.1.1" }), false), "200.1.2.3");
   assert.equal(ipDesdeCabeceras(cab({ "x-forwarded-for": " 200.1.2.3 , 10.0.0.1" }), false), "200.1.2.3");
   assert.equal(ipDesdeCabeceras(cab({ "cf-connecting-ip": "1.1.1.1" }), false), "desconocida");

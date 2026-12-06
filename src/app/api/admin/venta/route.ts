@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { config } from "@/lib/config";
-import { db } from "@/lib/db";
+import { registrarEvento } from "@/lib/db";
 import { errorPeriodo, estadoVenta, localAUtc } from "@/lib/periodo-venta";
 import { exigirRol } from "@/lib/sesion";
 import { guardarPeriodoVenta } from "@/lib/venta";
@@ -27,6 +27,6 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ error }, { status: 400 });
 
   await guardarPeriodoVenta(periodo, "admin");
-  await db().from("eventos_pago").insert({ origen: "admin", payment_id: null, resultado: "admin_periodo_venta", detalle: periodo });
+  await registrarEvento("admin", null, "admin_periodo_venta", periodo);
   return NextResponse.json({ ok: true, estado: estadoVenta(config.ventasAbiertas, periodo) });
 }

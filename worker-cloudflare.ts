@@ -1,7 +1,9 @@
-// Worker de Cloudflare: reutiliza el que genera OpenNext y le agrega los crons de conciliación.
+// Worker de Cloudflare: reutiliza el que genera OpenNext, exporta el Durable Object BingoDB
+// y agrega los crons de conciliación.
 // @ts-ignore: .open-next/worker.js se genera al compilar (bun run deploy / bun run preview)
 import { default as handler } from "./.open-next/worker.js";
 import { modoPorCron } from "./src/lib/conciliacion";
+export { BingoDB } from "./src/bd/durable-object";
 
 type Env = { BASE_URL?: string; CRON_SECRET?: string };
 type Contexto = { waitUntil(promesa: Promise<unknown>): void };
@@ -12,7 +14,7 @@ export default {
   fetch: handler.fetch,
 
   /**
-   * Cron Triggers de wrangler.jsonc: llaman a la misma ruta protegida que usa el cron de Vercel.
+   * Cron Triggers de wrangler.jsonc: llaman a la ruta protegida de conciliación.
    * El de cada 10 minutos pide el modo rápido; el diario, el completo (ver src/lib/conciliacion.ts).
    */
   async scheduled(evento: EventoCron, env: Env, ctx: Contexto) {
