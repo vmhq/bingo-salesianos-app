@@ -7,25 +7,25 @@ Venta de entradas para el Bingo Salesianos: Next.js 16 (App Router, React 19) en
 ## Comandos
 
 ```bash
-npm install
+bun install
 cp .env.example .env.local   # completar variables
-npm run dev                  # servidor local
-npm run build                # build de producción (también valida tipos de Next)
-npm run preview              # build con OpenNext y worker local de Cloudflare (usa .dev.vars)
-npm run deploy               # build con OpenNext y despliegue a Cloudflare Workers
-npm run typecheck            # tsc --noEmit
-npm test                     # pruebas de módulos puros (node:test, sin framework)
-node --test --experimental-strip-types tests/rut.test.ts   # una sola prueba
-npm run test:sql             # pruebas de funciones SQL (requiere DATABASE_URL_PRUEBAS, Postgres local)
+bun run dev                  # servidor local
+bun run build                # build de producción (también valida tipos de Next)
+bun run preview              # build con OpenNext y worker local de Cloudflare (usa .dev.vars)
+bun run deploy               # build con OpenNext y despliegue a Cloudflare Workers
+bun run typecheck            # tsc --noEmit
+bun run test                 # pruebas de módulos puros (bun test sobre tests/*.test.ts; usar `bun run test` para excluir tests/sql)
+bun test tests/rut.test.ts   # una sola prueba
+bun run test:sql             # pruebas de funciones SQL (requiere DATABASE_URL_PRUEBAS, Postgres local)
 ```
 
-Node 26 (`.node-version` y `engines`), npm 11.20.0 (`packageManager`). No hay linter configurado.
+Bun 1.4.5 (`packageManager`) + Node 26 (`.node-version` y `engines`, usado por Next/OpenNext en build). No hay linter configurado.
 
 ## Pruebas
 
-- Corren con el runner nativo de Node y `--experimental-strip-types`, **sin bundler**: los tests importan con extensión explícita (`../src/lib/rut.ts`) y no resuelven el alias `@/`.
+- Corren con `bun test` usando `node:test` y `node:assert/strict`, **sin bundler**: los tests importan con extensión explícita (`../src/lib/rut.ts`) y no resuelven el alias `@/`. Usar `bun run test` (no `bun test` sin argumentos, que también descubre `tests/sql/`).
 - **Funciones SQL**: `tests/sql/` las prueba contra un Postgres real con el cliente `pg`. `tests/sql/base.ts` crea una base por archivo, replica lo que Supabase trae (pgcrypto en `extensions`, roles `anon`/`authenticated`/`service_role` con sus permisos por defecto), aplica todas las migraciones en orden y la borra al final. Solo acepta hosts locales, más el host `postgres` cuando `CI=true` (servicio de GitLab CI). `seguridad.test.ts` falla si una migración nueva olvida un `revoke`, el RLS o el `search_path`. Toda función o regla nueva en SQL debería llevar su prueba aquí. GitLab CI (`.gitlab-ci.yml`) corre tipos, ambas suites y el build. El repo principal es GitLab (`origin`); el de GitHub ya no se usa.
-- En `npm test` solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`, `periodo-venta`, `origen`, `csv`, `conciliacion`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
+- En `bun run test` solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`, `periodo-venta`, `origen`, `csv`, `conciliacion`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
 
 ## Arquitectura
 

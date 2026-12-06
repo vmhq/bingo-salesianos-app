@@ -40,11 +40,11 @@ El plan incluye 3.000 correos al mes de Email Service.
    Revisa que el registro DMARC que agrega no choque con uno existente.
 2. Variables y secretos (en el panel de Cloudflare → Workers → salesianos-bingo → Settings → Variables and Secrets, o por CLI):
    ```bash
-   npx wrangler secret put SUPABASE_SECRET_KEY
+   bunx wrangler secret put SUPABASE_SECRET_KEY
    ```
    Carga ahí todas las variables de `.env.example` (incluida `BASE_URL`, `EVENTO_NOMBRE` y, si usas CAPTCHA, `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`).
    Todas se leen en runtime y `keep_vars: true` en `wrangler.jsonc` las conserva en cada despliegue.
-3. Desplegar: `npx wrangler login` y luego `npm run deploy`. Probar antes en local con `npm run preview` (usa `.dev.vars`).
+3. Desplegar: `bunx wrangler login` y luego `bun run deploy`. Probar antes en local con `bun run preview` (usa `.dev.vars`).
 4. Asignar el dominio: panel → Workers → salesianos-bingo → Settings → Domains & Routes.
    **Ojo con el firewall de la zona**: al pasar por Cloudflare se aplican sus reglas (WAF). Un bloqueo por país
    deja fuera los webhooks de Mercado Pago (llegan desde fuera de Chile), el proxy de imágenes de Gmail y las vistas
@@ -55,22 +55,22 @@ El plan incluye 3.000 correos al mes de Email Service.
 ## Desarrollo
 
 ```bash
-npm install
+bun install
 cp .env.example .env.local   # completar
-npm run dev
-npm test
+bun run dev
+bun run test
 ```
 
 ### Pruebas de la base
 
-`npm run test:sql` prueba las funciones SQL (pagos, puerta, reembolsos, límites y permisos) contra un Postgres real. Cada archivo crea una base vacía, le aplica todas las migraciones en orden y la borra al terminar. Solo acepta un Postgres local (en CI, también el servicio `postgres`): nunca apuntar a Supabase.
+`bun run test:sql` prueba las funciones SQL (pagos, puerta, reembolsos, límites y permisos) contra un Postgres real. Cada archivo crea una base vacía, le aplica todas las migraciones en orden y la borra al terminar. Solo acepta un Postgres local (en CI, también el servicio `postgres`): nunca apuntar a Supabase.
 
 ```bash
 docker run -d --name bingo-pg-pruebas -e POSTGRES_PASSWORD=postgres -p 54329:5432 postgres:17-alpine
-DATABASE_URL_PRUEBAS=postgres://postgres:postgres@localhost:54329/postgres npm run test:sql
+DATABASE_URL_PRUEBAS=postgres://postgres:postgres@localhost:54329/postgres bun run test:sql
 ```
 
-GitLab CI (`.gitlab-ci.yml`) corre tipos, `npm test`, `npm run test:sql` y el build, con un Postgres 17 de servicio, en cada merge request y en cada push a una rama sin MR abierto. La imagen `node:26` debe coincidir con `.node-version`.
+GitLab CI (`.gitlab-ci.yml`) corre tipos, `bun run test`, `bun run test:sql` y el build, con un Postgres 17 de servicio, en cada merge request y en cada push a una rama sin MR abierto. La imagen `node:26` debe coincidir con `.node-version` e instala la versión de Bun indicada en `package.json` (`packageManager`).
 
 ## Día del evento ✅
 

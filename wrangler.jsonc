@@ -1,4 +1,4 @@
-// Despliegue en Cloudflare Workers con OpenNext (npm run deploy). Requiere el plan Workers Paid:
+// Despliegue en Cloudflare Workers con OpenNext (bun run deploy). Requiere el plan Workers Paid:
 // el gratis da 10 ms de CPU por petición y las páginas de Next usan más.
 {
   "$schema": "node_modules/wrangler/config-schema.json",

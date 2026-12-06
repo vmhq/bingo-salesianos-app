@@ -11,7 +11,7 @@ workflow:
     - if: $CI_COMMIT_BRANCH
 
 revisar:
-  # Mantener alineado con .node-version
+  # Mantener alineado con .node-version (next build y OpenNext usan Node)
   image: node:26
   timeout: 15 minutes
   interruptible: true
@@ -24,16 +24,20 @@ revisar:
   variables:
     POSTGRES_PASSWORD: postgres
     DATABASE_URL_PRUEBAS: postgres://postgres:postgres@postgres:5432/postgres
-    npm_config_cache: $CI_PROJECT_DIR/.npm
+    BUN_INSTALL_CACHE_DIR: $CI_PROJECT_DIR/.bun-cache
 
   cache:
     key:
-      files: [package-lock.json]
-    paths: [.npm/]
+      files: [bun.lock]
+    paths: [.bun-cache/]
+
+  before_script:
+    # Instala la versión exacta de Bun indicada en package.json (packageManager)
+    - npm install -g "$(node -p 'require("./package.json").packageManager')"
 
   script:
-    - npm ci --prefer-offline
-    - npm run typecheck
-    - npm test
-    - npm run test:sql
-    - npm run build
+    - bun install --frozen-lockfile
+    - bun run typecheck
+    - bun run test
+    - bun run test:sql
+    - bun run build

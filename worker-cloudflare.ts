@@ -1,5 +1,5 @@
 // Worker de Cloudflare: reutiliza el que genera OpenNext y le agrega los crons de conciliación.
-// @ts-ignore: .open-next/worker.js se genera al compilar (npm run deploy / npm run preview)
+// @ts-ignore: .open-next/worker.js se genera al compilar (bun run deploy / bun run preview)
 import { default as handler } from "./.open-next/worker.js";
 import { modoPorCron } from "./src/lib/conciliacion";
 

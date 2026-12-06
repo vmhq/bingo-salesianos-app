@@ -33,11 +33,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - run: npm ci --prefer-offline
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run test:sql
-      - run: npm run build
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run test:sql
+      - run: bun run build
 
   desplegar:
     needs: revisar
@@ -55,6 +56,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - run: npm ci --prefer-offline
-      - run: npx opennextjs-cloudflare build
-      - run: npx opennextjs-cloudflare deploy
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx opennextjs-cloudflare build
+      - run: bunx opennextjs-cloudflare deploy
