@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { config } from "@/lib/config";
 import "./globals.css";
+import NavSitio from "./NavSitio";
 import SelectorTema, { scriptTema } from "./SelectorTema";
 
 // Fuentes servidas desde el propio sitio (next/font): sin pedir nada a Google desde el navegador
@@ -29,7 +30,7 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#141625" },
+    { media: "(prefers-color-scheme: dark)", color: "#181a36" },
   ],
 };
 
@@ -44,22 +45,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="topbar">
           <div className="topbar-in">
             <Link href="/" className="marca">
-              <img src="/logo-salesianos-160.png" alt="Salesianos Alameda" width={32} height={40} className="logo-borde" />
-              <span>{nombre}</span>
+              <img src="/logo-salesianos-160.png" alt="" width={30} height={38} className="logo-borde" />
+              <span className="marca-nombre">{nombre}</span>
             </Link>
-            <SelectorTema />
+            <nav className="nav-sitio" aria-label="Sitio">
+              <NavSitio />
+              <SelectorTema />
+            </nav>
           </div>
         </header>
         {/* Fundido suave al navegar entre páginas (sin efecto en navegadores que no lo soportan) */}
         <ViewTransition>{children}</ViewTransition>
         <footer className="pie">
           <div className="pie-in">
-            <img src="/logo-salesianos-160.png" alt="" width={35} height={44} className="logo-borde" />
-            <div>
-              <strong>{ORGANIZA}</strong>
-              {nombre}
-              <span className="direccion">{DIRECCION}</span>
-            </div>
+            <span><strong>{ORGANIZA}</strong></span>
+            <span>{DIRECCION}</span>
           </div>
         </footer>
       </body>
