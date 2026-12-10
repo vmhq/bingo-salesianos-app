@@ -1,6 +1,6 @@
 import { config } from "@/lib/config";
 import { formatearRut } from "@/lib/rut";
-import Icono, { type NombreIcono } from "./Icono";
+import Icono from "./Icono";
 
 /** Entrada con forma de boleto: cabecera del evento, QR, línea perforada y datos del alumno. */
 export default function Boleto({
@@ -10,7 +10,7 @@ export default function Boleto({
   titular?: boolean;
   qrToken: string;
   alumno: { nombre: string; curso: string; rut: string };
-  datos?: { icono: NombreIcono; valor: React.ReactNode; texto: string }[];
+  datos?: { valor: React.ReactNode; texto: string }[];
   children?: React.ReactNode;
 }) {
   const ev = config.evento;
@@ -18,7 +18,7 @@ export default function Boleto({
   return (
     <article className="boleto">
       <header className="boleto-cabeza">
-        <p className="eyebrow">Entrada</p>
+        <p className="boleto-eyebrow">Entrada</p>
         <Titulo className="boleto-titulo">{ev.nombre}</Titulo>
         {(ev.fecha || ev.lugar) && (
           <div className="pastillas">
@@ -32,14 +32,20 @@ export default function Boleto({
       </div>
       <div className="boleto-corte" aria-hidden="true" />
       <div className="boleto-datos">
-        <div className="boleto-nombre">{alumno.nombre}</div>
-        <div className="muted">{alumno.curso} · RUT {formatearRut(alumno.rut)}</div>
+        <div>
+          <div className="boleto-nombre">{alumno.nombre}</div>
+          <div className="muted chico">{alumno.curso} · RUT {formatearRut(alumno.rut)}</div>
+        </div>
         {datos.length > 0 && (
-          <div className="datos">
+          <dl className="datos">
             {datos.map((d) => (
-              <span className="dato" key={d.texto}><Icono nombre={d.icono} /><strong>{d.valor}</strong>{d.texto}</span>
+              <div className="dato" key={d.texto}>
+                {/* dt antes que dd (orden válido de <dl>); el CSS muestra el número arriba */}
+                <dt>{d.texto}</dt>
+                <dd>{d.valor}</dd>
+              </div>
             ))}
-          </div>
+          </dl>
         )}
         {children}
       </div>

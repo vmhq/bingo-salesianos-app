@@ -5,12 +5,11 @@ export const metadata: Metadata = { title: "No encontrado" };
 
 export default function NoEncontrado() {
   return (
-    <main>
-      <div className="card centro">
-        <h1>No encontrado</h1>
-        <p className="muted">El enlace no es válido o expiró.</p>
-        <Link className="btn" href="/">Ir al inicio</Link>
-      </div>
+    <main className="angosta no-encontrado">
+      <div className="bola-404" aria-hidden="true"><span>404</span></div>
+      <h1>No encontrado</h1>
+      <p className="muted">El enlace no es válido o expiró.</p>
+      <Link className="btn ajustado" href="/">Ir al inicio</Link>
     </main>
   );
 }

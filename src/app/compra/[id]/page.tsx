@@ -9,7 +9,7 @@ import { conciliarCompra, obtenerCompra, procesarPaymentDeCompra } from "@/lib/p
 import { enCloudflareWorkers, ipDesdeCabeceras } from "@/lib/plataforma";
 import { permitirPeticion } from "@/lib/proteccion";
 import Boleto from "../../Boleto";
-import Icono from "../../Icono";
+import Icono, { type NombreIcono } from "../../Icono";
 import Refrescar from "../../Refrescar";
 
 export const dynamic = "force-dynamic";
@@ -61,46 +61,49 @@ export default async function CompraPage({
   const fallo = sp.status === "rejected" || sp.status === "failure" || sp.collection_status === "rejected";
 
   return (
-    <main>
+    <main className="compra">
       <h1>Tu compra</h1>
       {compra.estado === "pagado" && (compra.qr_retenido || sinAcceso) ? (
-        <div className="card">
-          <div className="aviso">
-            <Icono nombre="candado" />Recibimos tu pago, pero <strong>este correo no está autorizado para recibir el QR de este RUT</strong>.
+        <>
+          <Banner tono="warn" icono="candado">
+            Recibimos tu pago, pero <strong>este correo no está autorizado para recibir el QR de este RUT</strong>.
             Por seguridad, el QR solo se entrega a los correos registrados.
+          </Banner>
+          <div className="card">
+            <p>
+              La organización revisará tu compra y, si corresponde, te enviaremos el QR a{" "}
+              <strong>{compra.comprador_email}</strong>. Si fue un error, la compra se puede reembolsar.
+            </p>
+            <Link className="btn sec" href="/">Volver al inicio</Link>
           </div>
-          <p>
-            La organización revisará tu compra y, si corresponde, te enviaremos el QR a{" "}
-            <strong>{compra.comprador_email}</strong>. Si fue un error, la compra se puede reembolsar.
-          </p>
-          <Link className="btn sec" href="/">Volver al inicio</Link>
-        </div>
+        </>
       ) : compra.estado === "pagado" && alumno && !qrEnPantalla ? (
-        <div className="card centro">
-          <div className="exito"><Icono nombre="checkCirculo" />¡Pago confirmado!</div>
-          <p className="mt-16">
-            <strong>{alumno.nombre}</strong> · {alumno.curso}
-            <br />
-            <span className="muted">RUT {formatearRut(alumno.rut)}</span>
-          </p>
-          <p>
-            Esta compra: <strong>{compra.cantidad}</strong> entrada(s).
-          </p>
-          <p>
-            Por seguridad, el código QR <strong>se envía por correo</strong> a{" "}
-            <strong>{compra.comprador_email}</strong>.
-          </p>
-          <p className="muted">Si no llega, revisa spam o usa &quot;Reenviar mi QR&quot;.</p>
-          <Link className="btn sec" href="/reenviar"><Icono nombre="correo" />Reenviar mi QR</Link>
-        </div>
+        <>
+          <Banner tono="ok" icono="check">¡Pago confirmado!</Banner>
+          <div className="card centro tarjeta-correo">
+            <span className="icono-tile" aria-hidden="true"><Icono nombre="correo" /></span>
+            <div>
+              <div className="alumno-nombre">{alumno.nombre} · {alumno.curso}</div>
+              <div className="muted chico">RUT {formatearRut(alumno.rut)}</div>
+            </div>
+            <p className="mb-0">
+              Esta compra: <strong>{compra.cantidad}</strong> {compra.cantidad === 1 ? "entrada" : "entradas"}. Por seguridad,
+              el código QR <strong>se envía por correo</strong> a <strong>{compra.comprador_email}</strong>.
+            </p>
+            <p className="muted chico mb-0">Si no llega, revisa spam o usa &quot;Reenviar mi QR&quot;.</p>
+            <Link className="btn sec" href="/reenviar"><Icono nombre="correo" />Reenviar mi QR</Link>
+          </div>
+        </>
       ) : compra.estado === "pagado" && alumno ? (
         <>
-          <div className="exito"><Icono nombre="checkCirculo" />¡Pago confirmado! Esta compra: <strong>{compra.cantidad}</strong> entrada(s).</div>
+          <Banner tono="ok" icono="check">
+            ¡Pago confirmado! Esta compra: <strong>{compra.cantidad}</strong> {compra.cantidad === 1 ? "entrada" : "entradas"}.
+          </Banner>
           <Boleto
             titular={false}
             qrToken={alumno.qr_token}
             alumno={alumno}
-            datos={[{ icono: "ticket", valor: alumno.pagadas, texto: "entradas con este QR" }]}
+            datos={[{ valor: alumno.pagadas, texto: "entradas con este QR" }]}
           >
             <p className="boleto-nota">
               {compra.email_enviado_at
@@ -110,25 +113,49 @@ export default async function CompraPage({
             <Link className="btn sec" href={`/entrada/${alumno.qr_token}`}>Ver mi entrada<Icono nombre="flecha" /></Link>
           </Boleto>
         </>
-      ) : compra.estado === "pendiente" ? (
-        <div className="card">
-          {fallo ? (
-            <div className="error"><Icono nombre="xCirculo" />El pago no se completó. Puedes intentarlo de nuevo.</div>
-          ) : (
-            <div className="aviso" aria-busy="true"><Icono nombre="reloj" />Estamos esperando la confirmación de Mercado Pago. Esta página se actualiza sola.</div>
-          )}
-          {!fallo && <Refrescar />}
-          <Link className="btn sec" href="/">Volver al inicio</Link>
-        </div>
-      ) : (
-        <div className="card">
-          <div className="error">
-            <Icono nombre="xCirculo" />
-            {compra.estado === "reembolsado" ? "Esta compra fue reembolsada." : "Esta compra expiró o fue rechazada."}
+      ) : compra.estado === "pendiente" && fallo ? (
+        <>
+          <Banner tono="bad" icono="cerrar">El pago no se completó. Puedes intentarlo de nuevo.</Banner>
+          <div className="card">
+            <Link className="btn rojo mt-0" href="/">Volver al inicio</Link>
           </div>
-          <Link className="btn" href="/">Hacer una nueva compra</Link>
-        </div>
+        </>
+      ) : compra.estado === "pendiente" ? (
+        <>
+          <Banner tono="warn" icono="reloj">
+            Estamos esperando la confirmación de Mercado Pago. Esta página se actualiza sola.
+          </Banner>
+          <div className="card" aria-busy="true">
+            <ol className="progreso-pago">
+              <li className="hecho">Pago enviado a Mercado Pago</li>
+              <li className="actual" aria-current="step">Esperando confirmación…</li>
+              <li>Envío del QR por correo</li>
+            </ol>
+            <div className="barra-espera" aria-hidden="true"><div /></div>
+            <Refrescar />
+            <Link className="btn sec" href="/">Volver al inicio</Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <Banner tono="bad" icono="cerrar">
+            {compra.estado === "reembolsado" ? "Esta compra fue reembolsada." : "Esta compra expiró o fue rechazada."}
+          </Banner>
+          <div className="card">
+            <Link className="btn rojo mt-0" href="/">Hacer una nueva compra</Link>
+          </div>
+        </>
       )}
     </main>
+  );
+}
+
+/** Aviso destacado con el estado de la compra. */
+function Banner({ tono, icono, children }: { tono: "ok" | "warn" | "bad"; icono: NombreIcono; children: React.ReactNode }) {
+  return (
+    <div className={`banner ${tono}`} role={tono === "bad" ? "alert" : "status"}>
+      <span className="banner-icono" aria-hidden="true"><Icono nombre={icono} /></span>
+      <div>{children}</div>
+    </div>
   );
 }
