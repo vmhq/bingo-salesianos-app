@@ -43,13 +43,13 @@ export default function AccionesAdmin() {
   return (
     <div className="card">
       <h2>Acciones</h2>
-      <div className="acciones">
+      <div className="lista-acciones">
         <button className="btn pequeno" onClick={conciliar} disabled={!!cargando} aria-busy={cargando === "conciliar"}>
           {cargando === "conciliar" ? "Conciliando…" : <><Icono nombre="actualizar" />Conciliar con Mercado Pago</>}
         </button>
         <a className="btn sec pequeno" href="/api/admin/export"><Icono nombre="descargar" />Descargar lista de pagados (CSV)</a>
         <a className="btn sec pequeno" href="/api/admin/respaldo"><Icono nombre="baseDatos" />Descargar respaldo BD (JSON)</a>
-        <button className="btn sec pequeno" onClick={cerrarSesiones} disabled={!!cargando} aria-busy={cargando === "sesiones"}>
+        <button className="btn sec pequeno peligro-texto" onClick={cerrarSesiones} disabled={!!cargando} aria-busy={cargando === "sesiones"}>
           {cargando !== "sesiones" && <Icono nombre="salir" />}Cerrar todas las sesiones
         </button>
       </div>

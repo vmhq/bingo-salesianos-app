@@ -5,10 +5,10 @@ import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
 import { captchaActivo, siteKeyCaptcha } from "@/lib/proteccion";
-import Icono from "../Icono";
+import Icono, { type NombreIcono } from "../Icono";
 import Login from "../Login";
 import Notificaciones from "../Notificaciones";
-import BotonSalir from "../staff/BotonSalir";
+import BarraStaff from "../staff/BarraStaff";
 import AccionesAdmin from "./AccionesAdmin";
 import GestionAlumno from "./GestionAlumno";
 import PeriodoVentaAdmin from "./PeriodoVentaAdmin";
@@ -37,18 +37,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     despues: `terminada (término: ${venta.periodo.termino ? formatearFecha(venta.periodo.termino, zona) : ""})`,
   };
   const personasPermitidas = s.vendidas * 2 + s.presenciales;
-  const encabezado = (
-    <>
-      <div className="cabecera">
-        <h1>Panel · {config.evento.nombre}</h1>
-        <div className="acciones">
-          <Link className="btn sec pequeno" href="/staff"><Icono nombre="escanear" />Escáner / presencial</Link>
-          <BotonSalir />
-        </div>
-      </div>
-    </>
-  );
-
   const { compras, loginFallidos, retenidas, eventos } = await db().datosPanelAdmin(
     q,
     new Date(Date.now() - 24 * 3600_000).toISOString(),
@@ -56,131 +44,153 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   );
 
 
+  const indicadores: { v: string; l: string; icono: NombreIcono; tono?: "warn" | "bad" }[] = [
+    { v: String(s.alumnos), l: "Alumnos con entradas", icono: "persona" },
+    { v: String(s.compras), l: "Pagos aprobados", icono: "checkCirculo" },
+    { v: String(s.entregadas), l: "Cartones entregados", icono: "ticket" },
+    { v: `${s.ingresados} / ${personasPermitidas}`, l: "Personas ingresadas", icono: "personas" },
+    { v: String(s.pendientes), l: "Compras pendientes", icono: "reloj", tono: s.pendientes > 0 ? "warn" : undefined },
+    { v: String(s.correos_fallidos), l: "Correos sin enviar", icono: "correo", tono: s.correos_fallidos > 0 ? "bad" : undefined },
+    { v: String(s.retenidas ?? 0), l: "QR retenidos", icono: "candado", tono: (s.retenidas ?? 0) > 0 ? "warn" : undefined },
+    { v: String(loginFallidos ?? 0), l: "Logins fallidos (24 h)", icono: "llave", tono: (loginFallidos ?? 0) > 0 ? "bad" : undefined },
+  ];
+
   return (
-    <main className="ancho">
+    <main className="ancho staff admin">
       <Notificaciones />
-      {encabezado}
-
-      {process.env.NODE_ENV === "production" && !captchaActivo() && (
-        <div className="card aviso">
-          <Icono nombre="alerta" /><strong>Cloudflare Turnstile no está activado.</strong> Configura <code>TURNSTILE_SITE_KEY</code> y{" "}
-          <code>TURNSTILE_SECRET_KEY</code> para proteger compras, reenvíos y el acceso del personal contra bots.
-        </div>
-      )}
-
-      <div className="card">
-        <div className="total mt-0">
-          <span className="con-icono"><Icono nombre="web" />Entradas online (con cartón)</span>
-          <strong>{s.vendidas.toLocaleString("es-CL")}</strong>
-        </div>
-        <div className="total mt-8">
-          <span className="con-icono"><Icono nombre="colegio" />Entradas presenciales (solo ingreso)</span>
-          <strong>{s.presenciales.toLocaleString("es-CL")}</strong>
-        </div>
-        <span className="muted">
-          {personasPermitidas.toLocaleString("es-CL")} personas en total · {s.reservadas} online en proceso de pago · sin tope · venta online {venta.estado === "abierta" ? "abierta" : "cerrada"}
+      <BarraStaff rol={rol} seccion="panel" />
+      <div className="admin-titulo">
+        <h1>Panel</h1>
+        <span className={`estado-venta ${venta.estado === "abierta" ? "abierta" : "cerrada"}`}>
+          Venta online {venta.estado === "abierta" ? "abierta" : "cerrada"}
         </span>
       </div>
+      <p className="muted mt-0">{config.evento.nombre}</p>
 
-      <PrecioAdmin online={precio.online} presencial={precio.presencial} />
+      {process.env.NODE_ENV === "production" && !captchaActivo() && (
+        <div className="aviso aviso-fila" role="alert">
+          <Icono nombre="alerta" />
+          <span><strong>Cloudflare Turnstile no está activado.</strong> Configura <code>TURNSTILE_SITE_KEY</code> y{" "}
+          <code>TURNSTILE_SECRET_KEY</code> para proteger compras, reenvíos y el acceso del personal contra bots.</span>
+        </div>
+      )}
 
-      <PeriodoVentaAdmin
-        key={`${venta.periodo.inicio}|${venta.periodo.termino}`}
-        inicio={venta.periodo.inicio ? utcALocal(venta.periodo.inicio, zona) : ""}
-        termino={venta.periodo.termino ? utcALocal(venta.periodo.termino, zona) : ""}
-        zona={zona}
-        resumen={`Estado actual: ${textoVenta[venta.estado]}.`}
-      />
-
-      <div className="stats">
-        <div className="stat destacado"><div className="v">${s.recaudado.toLocaleString("es-CL")}</div><div className="l"><Icono nombre="grafico" />Recaudado (bruto)</div></div>
+      <section className="resumen-admin" aria-label="Recaudación">
+        <div className="resumen-total">
+          <div className="resumen-eyebrow">Recaudado (bruto)</div>
+          <div className="resumen-monto">${s.recaudado.toLocaleString("es-CL")}</div>
+          <div className="resumen-detalle">
+            <span><strong>{s.vendidas.toLocaleString("es-CL")}</strong> online con cartón</span>
+            <span><strong>{s.presenciales.toLocaleString("es-CL")}</strong> presenciales</span>
+            <span><strong>{personasPermitidas.toLocaleString("es-CL")}</strong> personas en total</span>
+            <span><strong>{s.reservadas}</strong> online en proceso de pago · sin tope</span>
+          </div>
+        </div>
         {(["mercadopago", "efectivo", "pos"] as const).map((m) => (
-          <div className="stat" key={m}>
-            <div className="v">${(s.por_medio[m]?.monto ?? 0).toLocaleString("es-CL")}</div>
-            <div className="l"><Icono nombre={m === "mercadopago" ? "web" : m === "efectivo" ? "billete" : "tarjeta"} />{NOMBRE_MEDIO[m]} · {s.por_medio[m]?.entradas ?? 0} {m === "mercadopago" ? "entradas con cartón" : "personas"}</div>
+          <div className={`resumen-medio ${m}`} key={m}>
+            <div className="resumen-medio-titulo"><span className="muestra" aria-hidden="true" />{NOMBRE_MEDIO[m]}</div>
+            <div className="resumen-medio-monto">${(s.por_medio[m]?.monto ?? 0).toLocaleString("es-CL")}</div>
+            <div className="muted chico">{s.por_medio[m]?.entradas ?? 0} {m === "mercadopago" ? "entradas con cartón" : "personas"}</div>
           </div>
         ))}
-        <div className="stat"><div className="v">{s.alumnos}</div><div className="l"><Icono nombre="persona" />Alumnos con entradas</div></div>
-        <div className="stat"><div className="v">{s.compras}</div><div className="l"><Icono nombre="checkCirculo" />Pagos aprobados</div></div>
-        <div className="stat"><div className="v">{s.entregadas}</div><div className="l"><Icono nombre="ticket" />Cartones entregados</div></div>
-        <div className="stat"><div className="v">{s.ingresados} / {personasPermitidas}</div><div className="l"><Icono nombre="personas" />Personas ingresadas</div></div>
-        <div className="stat"><div className="v">{s.pendientes}</div><div className="l"><Icono nombre="reloj" />Compras pendientes</div></div>
-        <div className="stat"><div className="v">{s.correos_fallidos}</div><div className="l"><Icono nombre="correo" />Correos sin enviar</div></div>
-        <div className="stat"><div className="v">{s.retenidas ?? 0}</div><div className="l"><Icono nombre="candado" />QR retenidos</div></div>
-        <div className="stat"><div className="v">{loginFallidos ?? 0}</div><div className="l"><Icono nombre="llave" />Logins fallidos (24 h)</div></div>
-      </div>
+      </section>
 
-      <AccionesAdmin />
-
-      {retenidas && retenidas.length > 0 && (
-        <div className="card">
-          <h2><Icono nombre="candado" />QR retenidos por revisar</h2>
-          <p className="muted chico">
-            Pagos con un correo que no está autorizado para ese RUT. Abre cada uno para autorizarlo o reembolsarlo en Mercado Pago.
-          </p>
-          <ul className="lista">
-            {(retenidas as FilaCompra[]).map((c) => c.alumnos && (
-              <li key={c.id}>
-                <Link href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>
-                  {c.alumnos.nombre} ({formatearRut(c.alumnos.rut)})
-                </Link>{" "}
-                · pagó {c.comprador_nombre} &lt;{c.comprador_email}&gt; · {c.cantidad} entrada(s)
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <GestionAlumno key={rutFicha} rutInicial={rutFicha} />
-
-      {eventos && eventos.length > 0 && (
-        <div className="card">
-          <h2><Icono nombre="alerta" />Alertas de pagos</h2>
-          <div className="tabla">
-            <table>
-              <thead><tr><th>Fecha</th><th>Origen</th><th>Pago MP</th><th>Resultado</th></tr></thead>
-              <tbody>
-                {eventos.map((e) => (
-                  <tr key={e.id}>
-                    <td>{new Date(e.recibido_at).toLocaleString("es-CL", { timeZone: "America/Santiago" })}</td>
-                    <td>{e.origen}</td><td>{e.payment_id}</td><td>{e.resultado}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="stats" aria-label="Indicadores">
+        {indicadores.map((d) => (
+          <div className={d.tono ? `stat ${d.tono}` : "stat"} key={d.l}>
+            <div className="v">{d.v}</div>
+            <div className="l"><Icono nombre={d.icono} />{d.l}</div>
           </div>
-        </div>
-      )}
+        ))}
+      </section>
 
-      <div className="card">
-        <h2><Icono nombre="recibo" />Compras recientes</h2>
-        <form className="en-linea" role="search">
-          <input name="q" defaultValue={q} placeholder="Buscar por RUT o correo" aria-label="Buscar por RUT o correo" />
-          <button className="btn pequeno"><Icono nombre="buscar" />Buscar</button>
-        </form>
-        <div className="tabla mt-12">
-          <table>
-            <thead>
-              <tr><th>Fecha</th><th>Alumno</th><th>Comprador</th><th>Cant.</th><th>Monto</th><th>Medio / tipo</th><th>Cajero</th><th>Estado</th><th>Correo</th></tr>
-            </thead>
-            <tbody>
-              {((compras || []) as FilaCompra[]).map((c) => (
-                <tr key={c.id}>
-                  <td>{new Date(c.created_at).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" })}</td>
-                  <td>{c.alumnos ? <>{c.alumnos.nombre}<br /><span className="muted">{formatearRut(c.alumnos.rut)} · {c.alumnos.curso}</span></> : <span className="muted">Sin alumno</span>}</td>
-                  <td>{c.comprador_nombre}<br /><span className="muted">{c.comprador_email}</span></td>
-                  <td>{c.cantidad}</td>
-                  <td>${c.monto.toLocaleString("es-CL")}</td>
-                  <td><div className="pila"><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></div></td>
-                  <td><Cajero registradoPor={c.registrado_por} /></td>
-                  <td><div className="pila"><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}><Icono nombre="candado" />QR retenido</Link>}{c.mp_payment_id && <span className="muted">MP {c.mp_payment_id}</span>}</div></td>
-                  <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at
-                    ? <span className="texto-ok"><Icono nombre="checkCirculo" etiqueta="Enviado" /></span>
-                    : <span className="texto-bad" title={c.email_error || ""}><Icono nombre="xCirculo" etiqueta="Sin enviar" /></span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="staff-cols admin-cols">
+        <div className="staff-col">
+          <PrecioAdmin online={precio.online} presencial={precio.presencial} />
+
+          <PeriodoVentaAdmin
+            key={`${venta.periodo.inicio}|${venta.periodo.termino}`}
+            inicio={venta.periodo.inicio ? utcALocal(venta.periodo.inicio, zona) : ""}
+            termino={venta.periodo.termino ? utcALocal(venta.periodo.termino, zona) : ""}
+            zona={zona}
+            resumen={`Estado actual: ${textoVenta[venta.estado]}.`}
+          />
+
+          <AccionesAdmin />
+        </div>
+
+        <div className="staff-col ancha">
+          {retenidas && retenidas.length > 0 && (
+            <div className="card">
+              <h2><Icono nombre="candado" />QR retenidos por revisar</h2>
+              <p className="muted chico">
+                Pagos con un correo que no está autorizado para ese RUT. Abre cada uno para autorizarlo o reembolsarlo en Mercado Pago.
+              </p>
+              <ul className="lista">
+                {(retenidas as FilaCompra[]).map((c) => c.alumnos && (
+                  <li key={c.id}>
+                    <Link href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>
+                      {c.alumnos.nombre} ({formatearRut(c.alumnos.rut)})
+                    </Link>{" "}
+                    · pagó {c.comprador_nombre} &lt;{c.comprador_email}&gt; · {c.cantidad} entrada(s)
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <GestionAlumno key={rutFicha} rutInicial={rutFicha} />
+
+          {eventos && eventos.length > 0 && (
+            <div className="card">
+              <h2><Icono nombre="alerta" />Alertas de pagos</h2>
+              <div className="tabla">
+                <table>
+                  <thead><tr><th scope="col">Fecha</th><th scope="col">Origen</th><th scope="col">Pago MP</th><th scope="col">Resultado</th></tr></thead>
+                  <tbody>
+                    {eventos.map((e) => (
+                      <tr key={e.id}>
+                        <td>{new Date(e.recibido_at).toLocaleString("es-CL", { timeZone: "America/Santiago" })}</td>
+                        <td>{e.origen}</td><td>{e.payment_id}</td><td>{e.resultado}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="card">
+            <h2><Icono nombre="recibo" />Compras recientes</h2>
+            <form className="en-linea buscador" role="search">
+              <input name="q" defaultValue={q} placeholder="Buscar por RUT o correo" aria-label="Buscar por RUT o correo" />
+              <button className="btn pequeno ajustado mt-0"><Icono nombre="buscar" />Buscar</button>
+            </form>
+            <div className="tabla mt-12">
+              <table>
+                <thead>
+                  <tr><th scope="col">Fecha</th><th scope="col">Alumno</th><th scope="col">Comprador</th><th scope="col">Cant.</th><th scope="col">Monto</th><th scope="col">Medio / tipo</th><th scope="col">Cajero</th><th scope="col">Estado</th><th scope="col">Correo</th></tr>
+                </thead>
+                <tbody>
+                  {((compras || []) as FilaCompra[]).map((c) => (
+                    <tr key={c.id}>
+                      <td>{new Date(c.created_at).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" })}</td>
+                      <td>{c.alumnos ? <>{c.alumnos.nombre}<br /><span className="muted">{formatearRut(c.alumnos.rut)} · {c.alumnos.curso}</span></> : <span className="muted">Sin alumno</span>}</td>
+                      <td>{c.comprador_nombre}<br /><span className="muted">{c.comprador_email}</span></td>
+                      <td>{c.cantidad}</td>
+                      <td>${c.monto.toLocaleString("es-CL")}</td>
+                      <td><div className="pila"><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></div></td>
+                      <td><Cajero registradoPor={c.registrado_por} /></td>
+                      <td><div className="pila"><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}><Icono nombre="candado" />QR retenido</Link>}{c.mp_payment_id && <span className="muted">MP {c.mp_payment_id}</span>}</div></td>
+                      <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at
+                        ? <span className="texto-ok"><Icono nombre="checkCirculo" etiqueta="Enviado" /></span>
+                        : <span className="texto-bad" title={c.email_error || ""}><Icono nombre="xCirculo" etiqueta="Sin enviar" /></span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </main>

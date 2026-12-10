@@ -564,8 +564,6 @@ main > .boleto + p { margin-top: 20px; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
 .stat .v { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .stat .l { color: var(--muted); font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
-.stat.destacado { background: linear-gradient(160deg, var(--marino), var(--marino-oscuro)); border-color: transparent; color: #ffffff; }
-.stat.destacado .l { color: rgba(255, 255, 255, 0.78); }
 .barra { height: 8px; background: var(--soft); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
 .barra > div { height: 100%; background: var(--accent); }
 
@@ -580,6 +578,7 @@ th {
 }
 th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 tbody tr:last-child td { border-bottom: 0; }
+.tabla td:first-child { white-space: nowrap; }
 tbody tr:hover td { background: color-mix(in srgb, var(--soft) 55%, transparent); }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px; font-size: 0.78rem; font-weight: 600; background: var(--soft); color: var(--text); text-decoration: none; }
 .chip.pagado { background: var(--ok-bg); color: var(--ok); }
@@ -588,6 +587,7 @@ tbody tr:hover td { background: color-mix(in srgb, var(--soft) 55%, transparent)
 .chip.medio-efectivo { background: var(--ok-bg); color: var(--ok); }
 .chip.medio-pos { background: var(--warn-bg); color: var(--warn); }
 .chip.medio-mercadopago { background: var(--soft); }
+a.chip { min-height: var(--toque); }
 /* Chip con texto debajo (tabla de compras): todo alineado a la izquierda, y el texto
    secundario con la misma sangría que el texto del chip (su padding horizontal). */
 .pila { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -764,6 +764,66 @@ main.staff h1 { margin-bottom: 16px; }
 .caja-titulo { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 600; opacity: 0.9; }
 .caja-monto { font-family: var(--serif); font-size: clamp(1.5rem, 5cqi, 1.9rem); font-weight: 800; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
 .caja-detalle { font-size: 0.82rem; opacity: 0.85; }
+
+/* ---------- Panel de la directiva (/admin) ---------- */
+.admin-titulo { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+main.admin .admin-titulo h1 { margin: 0; }
+.estado-venta {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+  font-size: 0.82rem; font-weight: 700; background: var(--ok-bg); color: var(--ok);
+}
+.estado-venta::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.estado-venta.cerrada { background: var(--warn-bg); color: var(--warn); }
+.aviso-fila { display: flex; align-items: flex-start; gap: 10px; }
+.aviso-fila > .icono { flex-shrink: 0; margin-top: 2px; }
+
+/* Recaudación: total destacado y una tarjeta por medio de pago */
+.resumen-admin { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 12px; }
+.resumen-total {
+  grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px;
+  padding: 22px; border-radius: var(--radius); background: var(--marino-oscuro); color: #ffffff;
+}
+.resumen-eyebrow { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amarillo); }
+.resumen-monto { font-family: var(--serif); font-weight: 800; font-size: clamp(2.4rem, 1.8rem + 3cqi, 3.75rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.resumen-detalle { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: rgba(255, 255, 255, 0.8); }
+.resumen-detalle strong { color: #ffffff; }
+.resumen-medio { padding: 18px 20px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+.resumen-medio-titulo { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; }
+.resumen-medio .muestra { width: 10px; height: 10px; border-radius: 3px; background: var(--marino); }
+.resumen-medio.efectivo .muestra { background: var(--verde); }
+.resumen-medio.pos .muestra { background: var(--amarillo); }
+.resumen-medio-monto { font-family: var(--serif); font-weight: 800; font-size: 1.9rem; line-height: 1; margin: 10px 0 6px; font-variant-numeric: tabular-nums; }
+
+main.admin .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+@container (max-width: 640px) {
+  .resumen-admin { grid-template-columns: minmax(0, 1fr); }
+  main.admin .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+main.admin .stat { border-radius: var(--radius-md); }
+main.admin .stat .v { font-family: var(--serif); font-weight: 800; font-size: 1.5rem; line-height: 1.1; }
+.stat.warn .v { color: var(--warn); }
+.stat.bad .v { color: var(--bad); }
+
+.admin-cols .card h2 { font-size: 1.125rem; }
+.precios { display: flex; flex-direction: column; gap: 18px; }
+.campo-precio .en-linea > input { max-width: 200px; }
+.mb-8 { margin-bottom: 8px; }
+.texto-normal-peso { font-weight: 400; }
+
+/* Acciones del panel: lista de botones a lo ancho */
+.lista-acciones { display: flex; flex-direction: column; gap: 8px; }
+.lista-acciones .btn { width: 100%; justify-content: flex-start; min-height: 48px; margin: 0; }
+.btn.sec.peligro-texto { color: var(--bad); }
+
+/* Correos autorizados como chips con botón para quitar */
+.correos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.correos li {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  padding: 4px 4px 4px 14px; border-radius: 999px; background: var(--soft); font-size: 0.88rem;
+}
+.correos li > span { overflow-wrap: anywhere; }
+.correos .btn.mini { margin: 0; border-radius: 999px; }
+.buscador { align-items: stretch; }
 
 /* ---------- Avisos flotantes (Notificaciones.tsx) ---------- */
 .notificaciones {
