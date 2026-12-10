@@ -117,7 +117,7 @@ export default async function CompraPage({
         <>
           <Banner tono="bad" icono="cerrar">El pago no se completó. Puedes intentarlo de nuevo.</Banner>
           <div className="card">
-            <Link className="btn rojo mt-0" href="/">Volver al inicio</Link>
+            <Link className="btn verde mt-0" href="/">Volver al inicio</Link>
           </div>
         </>
       ) : compra.estado === "pendiente" ? (
@@ -142,7 +142,7 @@ export default async function CompraPage({
             {compra.estado === "reembolsado" ? "Esta compra fue reembolsada." : "Esta compra expiró o fue rechazada."}
           </Banner>
           <div className="card">
-            <Link className="btn rojo mt-0" href="/">Hacer una nueva compra</Link>
+            <Link className="btn verde mt-0" href="/">Hacer una nueva compra</Link>
           </div>
         </>
       )}

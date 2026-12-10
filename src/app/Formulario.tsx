@@ -131,7 +131,7 @@ export default function Formulario({
       <Captcha siteKey={captchaSiteKey} />
 
       {error && <div className="error">{error}</div>}
-      <button className="btn pagar" type="submit" disabled={enviando} aria-busy={enviando} ref={boton}>
+      <button className="btn verde" type="submit" disabled={enviando} aria-busy={enviando} ref={boton}>
         {enviando ? (
           "Redirigiendo a Mercado Pago…"
         ) : (

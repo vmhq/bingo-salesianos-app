@@ -269,10 +269,8 @@ input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
 /* Secundario: solo contorno */
 .btn.sec { background: transparent; color: var(--text); border-color: var(--line); font-weight: 600; min-height: 48px; }
 .btn.sec:hover { background: var(--soft); filter: none; }
-/* Acción de pago o destacada */
-.btn.rojo { background: var(--rojo); color: #ffffff; min-height: 56px; border-radius: var(--radius-md); }
-/* Pago: el verde del logo oscurecido con la tinta para que el blanco tenga contraste AA (4,6:1) */
-.btn.pagar { background: var(--verde-pago); color: #ffffff; min-height: 56px; border-radius: var(--radius-md); }
+/* Acción principal (pagar, volver al inicio): el verde del logo oscurecido con la tinta para que el blanco tenga contraste AA (4,6:1) */
+.btn.verde { background: var(--verde-pago); color: #ffffff; min-height: 56px; border-radius: var(--radius-md); }
 .btn.ok { background: var(--verde); color: #ffffff; }
 .btn.peligro { background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
 /* Tamaños compactos: siguen cumpliendo el objetivo táctil de 44 px */
