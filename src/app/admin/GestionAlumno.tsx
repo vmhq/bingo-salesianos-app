@@ -133,12 +133,12 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
           {ficha.correos.length === 0 && (
             <p className="muted m-0">Ninguno: el correo de la próxima compra pagada quedará autorizado.</p>
           )}
-          <ul className="lista">
+          <ul className="correos">
             {ficha.correos.map((c) => (
               <li key={c}>
-                {c}{" "}
+                <span>{c}</span>
                 <button
-                  className="btn sec mini" disabled={cargando}
+                  className="btn sec mini" disabled={cargando} aria-label={`Quitar ${c}`}
                   onClick={() => accion(
                     { accion: "quitar_correo", email: c },
                     `¿Quitar ${c}? Sus compras quedarán retenidas, el QR anterior dejará de servir y se enviará un QR nuevo a los correos autorizados que queden.`,

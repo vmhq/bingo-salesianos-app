@@ -26,13 +26,17 @@ export default function Login({ titulo, captchaSiteKey }: { titulo: string; capt
   }
 
   return (
-    <main>
-      <h1 className="con-icono"><Icono nombre="candado" />{titulo}</h1>
+    <main className="angosta login">
+      <div className="titulo-pagina">
+        <span className="icono-tile marino" aria-hidden="true"><Icono nombre="candado" /></span>
+        <h1>{titulo}</h1>
+        <p className="muted mb-0">Solo para el equipo del Centro de Padres y Madres.</p>
+      </div>
       <form className="card" onSubmit={enviar}>
-        <label htmlFor="password">Contraseña</label>
+        <label htmlFor="password" className="mt-0">Contraseña</label>
         <input id="password" name="password" type="password" required autoComplete="current-password" />
         <Captcha siteKey={captchaSiteKey} />
-        {error && <div className="error"><Icono nombre="xCirculo" />{error}</div>}
+        {error && <div className="error" role="alert"><Icono nombre="xCirculo" />{error}</div>}
         <button className="btn" disabled={enviando} aria-busy={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
       </form>
     </main>

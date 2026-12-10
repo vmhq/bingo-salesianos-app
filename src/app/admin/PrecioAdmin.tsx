@@ -41,12 +41,12 @@ function CampoPrecio({ tipo, inicial }: { tipo: Tipo; inicial: number }) {
   }
 
   return (
-    <form onSubmit={guardar}>
-      <label htmlFor={`precio-${tipo}`} className="con-icono"><Icono nombre={INFO[tipo].icono} />{INFO[tipo].titulo}: <span className="muted">${actual.toLocaleString("es-CL")}</span></label>
-      <p className="muted chico mt-0">{INFO[tipo].detalle}</p>
+    <form className="campo-precio" onSubmit={guardar}>
+      <label htmlFor={`precio-${tipo}`} className="con-icono mt-0"><Icono nombre={INFO[tipo].icono} />{INFO[tipo].titulo} <span className="muted texto-normal-peso">· actual ${actual.toLocaleString("es-CL")}</span></label>
+      <p className="muted chico mt-0 mb-8">{INFO[tipo].detalle}</p>
       <div className="en-linea">
         <input id={`precio-${tipo}`} inputMode="numeric" value={valor} onChange={(e) => setValor(e.target.value)} />
-        <button className="btn pequeno" disabled={!cambio || guardando} aria-busy={guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
+        <button className="btn pequeno ajustado mt-0" disabled={!cambio || guardando} aria-busy={guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
       </div>
       {tipo === "presencial" && actual < MONTO_MINIMO_POINT && (
         <p className="muted chico mt-8 mb-0">
@@ -61,7 +61,7 @@ export default function PrecioAdmin({ online, presencial }: { online: number; pr
   return (
     <div className="card">
       <h2><Icono nombre="precio" />Precios</h2>
-      <div className="fila">
+      <div className="precios">
         <CampoPrecio tipo="online" inicial={online} />
         <CampoPrecio tipo="presencial" inicial={presencial} />
       </div>

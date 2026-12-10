@@ -227,7 +227,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
 
   if (res) {
     return (
-      <div className="card">
+      <div className="card staff-col venta-form" aria-live="polite">
         <div className="resultado ok">
           <div className="grande"><Icono nombre={res.duplicado ? "alerta" : "checkCirculo"} />{res.duplicado ? "YA REGISTRADA" : "PAGO REGISTRADO"}</div>
           {res.alumno && (
@@ -261,7 +261,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   if (cobro) {
     const fallido = ["rechazado", "cancelado", "expirado", "error_monto"].includes(cobro.estado);
     return (
-      <div className="card">
+      <div className="card staff-col venta-form" aria-live="polite">
         <div className={`resultado ${fallido ? "bad" : "warn"}`}>
           {!fallido ? (
             <>
@@ -315,25 +315,31 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   }
 
   return (
-    <form className="card" onSubmit={enviar}>
-      <h2><Icono nombre="recibo" />Venta presencial</h2>
-      <p className="muted">
-        Solo ingreso, <strong>sin cartón</strong> · 1 persona por entrada · <strong>${precio.toLocaleString("es-CL")}</strong> c/u
+    <form className="card staff-col venta-form" onSubmit={enviar}>
+      <p className="muted mt-0">
+        Solo ingreso, <strong className="texto-normal">sin cartón</strong> · 1 persona por entrada ·{" "}
+        <strong className="texto-normal">${precio.toLocaleString("es-CL")}</strong> c/u
       </p>
 
-      <label>Medio de pago</label>
-      <div className="acciones">
-        <button type="button" className={`btn pequeno ${medio === "point" ? "" : "sec"}`} onClick={() => setMedio("point")}><Icono nombre="tarjeta" />POS Point</button>
-        <button type="button" className={`btn pequeno ${medio === "efectivo" ? "" : "sec"}`} onClick={() => setMedio("efectivo")}><Icono nombre="billete" />Efectivo</button>
+      <div role="group" aria-labelledby="vp-medio">
+        <div id="vp-medio" className="etiqueta">Medio de pago</div>
+        <div className="segmentado ancho-completo">
+          <button type="button" aria-pressed={medio === "point"} onClick={() => setMedio("point")}><Icono nombre="tarjeta" />POS Point</button>
+          <button type="button" aria-pressed={medio === "efectivo"} onClick={() => setMedio("efectivo")}><Icono nombre="billete" />Efectivo</button>
+        </div>
       </div>
       {medio === "point" && <TerminalPoint valor={terminal} onCambio={setTerminal} />}
 
-      <label>Cantidad de entradas (1 entrada = 1 persona)</label>
-      <div className="contador">
-        <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))} aria-label="Quitar una">−</button>
-        <output aria-live="polite">{cantidad}</output>
-        <button type="button" onClick={() => setCantidad((c) => Math.min(MAX_CANTIDAD_COMPRA, c + 1))} aria-label="Agregar una">+</button>
-        <span className="muted">{cantidad} {cantidad === 1 ? "persona" : "personas"} · sin cartón</span>
+      <div className="cantidad" role="group" aria-labelledby="vp-cantidad" aria-describedby="vp-cantidad-detalle">
+        <div>
+          <div id="vp-cantidad" className="cantidad-titulo">Entradas</div>
+          <div id="vp-cantidad-detalle" className="muted chico">{cantidad} {cantidad === 1 ? "persona" : "personas"} · sin cartón</div>
+        </div>
+        <div className="contador pildora">
+          <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))} aria-label="Quitar una entrada">−</button>
+          <output aria-live="polite">{cantidad}</output>
+          <button type="button" className="mas" onClick={() => setCantidad((c) => Math.min(MAX_CANTIDAD_COMPRA, c + 1))} aria-label="Agregar una entrada">+</button>
+        </div>
       </div>
 
       <label className="casilla">
@@ -346,8 +352,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         Asociar a un alumno (opcional)
       </label>
       {conAlumno && (
-        <>
-          <label htmlFor="vp-rut">RUT del alumno</label>
+        <div className="subgrupo">
+          <label htmlFor="vp-rut" className="mt-0">RUT del alumno</label>
           <CampoRut id="vp-rut" value={rut} onChange={setRut} onBlur={buscarRut} invalido={infoRut === "RUT no válido"} />
           {infoRut && <p className="muted mt-8 mb-0">{infoRut}</p>}
           <div className="fila">
@@ -362,7 +368,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
           </div>
           <label htmlFor="vp-email">Correo para enviar el QR del alumno (opcional)</label>
           <input id="vp-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Útil si no marcas el ingreso ahora" />
-        </>
+        </div>
       )}
 
       {medio === "pos" && (
@@ -383,7 +389,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
 
       {errorPoint && !error && <div className="error">{errorPoint}</div>}
       {error && <div className="error">{error}</div>}
-      <button className="btn ok" type="submit" disabled={enviando || !!errorPoint} aria-busy={enviando}>
+      <button className="btn ok grande" type="submit" disabled={enviando || !!errorPoint} aria-busy={enviando}>
         {enviando
           ? "Enviando…"
           : medio === "point" ? <><Icono nombre="tarjeta" />Cobrar en POS</> : medio === "pos" ? "Registrar pago POS (manual)" : "Registrar pago en efectivo"}

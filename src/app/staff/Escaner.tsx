@@ -42,18 +42,25 @@ function claseDe(estado: Resultado["estado"]): Clase {
   return estado === "ok" ? "ok" : estado === "acompanante" || estado === "completo" ? "warn" : "bad";
 }
 
+/** Tono de la tarjeta de resultado: el acompañante va en azul para distinguirlo de un aviso */
+function tonoDe(estado: Resultado["estado"]): Clase | "info" {
+  return estado === "acompanante" ? "info" : claseDe(estado);
+}
+
 /** Contador con botones grandes, pensado para usar con una mano en la puerta */
-function Contador({ etiqueta, icono, valor, max, onCambio }: {
-  etiqueta: string; icono: NombreIcono; valor: number; max: number; onCambio: (n: number) => void;
+function Contador({ etiqueta, valor, max, onCambio }: {
+  etiqueta: string; valor: number; max: number; onCambio: (n: number) => void;
 }) {
   return (
-    <div className="mt-12">
-      <div className="contador-titulo"><Icono nombre={icono} />{etiqueta}</div>
-      <div className="contador centrado">
-        <button type="button" onClick={() => onCambio(Math.max(0, valor - 1))} aria-label={`Quitar ${etiqueta}`}>−</button>
-        <output>{valor}</output>
-        <button type="button" onClick={() => onCambio(Math.min(max, valor + 1))} aria-label={`Agregar ${etiqueta}`}>+</button>
-        <span className="muted">de {max}</span>
+    <div className="fila-contador" role="group" aria-label={etiqueta}>
+      <div>
+        <div className="fila-contador-titulo">{etiqueta}</div>
+        <div className="muted chico">de {max} pendientes</div>
+      </div>
+      <div className="contador">
+        <button type="button" onClick={() => onCambio(Math.max(0, valor - 1))} aria-label={`Quitar: ${etiqueta}`}>−</button>
+        <output aria-live="polite">{valor}</output>
+        <button type="button" className="mas" onClick={() => onCambio(Math.min(max, valor + 1))} aria-label={`Agregar: ${etiqueta}`}>+</button>
       </div>
     </div>
   );
@@ -199,111 +206,136 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
     }
   }
 
-  async function salir() {
-    await fetch("/api/staff/logout", { method: "POST" });
-    window.location.reload();
-  }
-
   const a = res?.alumno;
-  const clase = res ? claseDe(res.estado) : "bad";
+  const tono = res ? tonoDe(res.estado) : "bad";
   const [titulo, iconoTitulo]: [string, NombreIcono] =
-    res?.estado === "ok" ? ["PAGADO", "checkCirculo"]
+    res?.estado === "ok" ? ["PAGADO", "check"]
       : res?.estado === "acompanante" ? ["INGRESO ACOMPAÑANTE", "personas"]
       : res?.estado === "completo" ? ["YA INGRESARON TODOS", "alerta"]
-      : res?.estado === "sin_pago" ? ["SIN PAGO", "xCirculo"] : ["NO VÁLIDO", "xCirculo"];
+      : res?.estado === "sin_pago" ? ["SIN PAGO", "cerrar"] : ["NO VÁLIDO", "cerrar"];
 
   return (
-    <main>
+    <main className="ancho staff">
       {destello && <div key={destello.n} className={`destello ${destello.clase}`} aria-hidden="true" />}
-      <div className="cabecera">
-        <h1>Entrada al bingo</h1>
-        <button className="btn sec pequeno" onClick={salir}><Icono nombre="salir" />Salir</button>
-      </div>
       {children}
-      <label htmlFor="puesto">Nombre del puesto / persona</label>
-      <input id="puesto" value={puesto} placeholder="Ej: Puerta 1 - Ana"
-        onChange={(e) => { setPuesto(e.target.value); guardar("bingo_puesto", e.target.value); }} />
-
-      <div className="card lector">
-        <div id="lector" />
-        {camara !== "activa" && (
-          <button className="btn" onClick={iniciarCamara} disabled={camara === "iniciando"} aria-busy={camara === "iniciando"}>
-            {camara !== "iniciando" && <Icono nombre="camara" />}
-            {camara === "iniciando" ? "Iniciando cámara…" : camara === "error" ? "Reintentar cámara" : "Activar cámara"}
-          </button>
-        )}
-        {camara === "error" && <div className="error">No se pudo abrir la cámara. Revisa los permisos o busca por RUT.</div>}
+      <div className="staff-titulo">
+        <h1>Entrada al bingo</h1>
+        <div className="campo-puesto">
+          <label htmlFor="puesto">Nombre del puesto / persona</label>
+          <input id="puesto" value={puesto} placeholder="Ej: Puerta 1 - Ana"
+            onChange={(e) => { setPuesto(e.target.value); guardar("bingo_puesto", e.target.value); }} />
+        </div>
       </div>
 
-      {cargando && !res && <div className="aviso"><Icono nombre="reloj" />Consultando…</div>}
-      {error && (
-        <div className="error">
-          {error}
-          {!res && (
-            <button type="button" className="btn sec pequeno mt-12" onClick={siguiente}>
-              {camara === "activa" ? <><Icono nombre="escanear" />Reanudar escáner</> : "Continuar"}
-            </button>
-          )}
-        </div>
-      )}
-
-      {res && (
-        <div className={`resultado ${clase}`}>
-          <div className="grande"><Icono nombre={iconoTitulo} />{titulo}</div>
-          {a ? (
-            <>
-              <div className="nombre">{a.nombre}</div>
-              <div>{a.curso} · RUT {formatearRut(a.rut)}</div>
-              <div className="stats mt-12 izq">
-                {a.pagadas > 0 && (
-                  <div className="stat">
-                    <div className="v">{a.entregadas}/{a.pagadas}</div>
-                    <div className="l"><Icono nombre="ticket" />Cartones entregados</div>
-                  </div>
-                )}
-                <div className="stat">
-                  <div className="v">{a.ingresados}/{a.personas}</div>
-                  <div className="l"><Icono nombre="personas" />Personas ingresadas</div>
-                </div>
+      <div className="staff-cols">
+        <div className="staff-col">
+          <div className={`visor ${camara}`}>
+            <div id="lector" />
+            {camara !== "activa" && (
+              <div className="visor-vacio">
+                <span className="visor-marco" aria-hidden="true" />
+                <button className="btn" onClick={iniciarCamara} disabled={camara === "iniciando"} aria-busy={camara === "iniciando"}>
+                  {camara !== "iniciando" && <Icono nombre="camara" />}
+                  {camara === "iniciando" ? "Iniciando cámara…" : camara === "error" ? "Reintentar cámara" : "Activar cámara"}
+                </button>
               </div>
-              {a.presenciales > 0 && (
-                <p className="muted mt-8 mb-0">
-                  Incluye {a.presenciales} entrada(s) presencial(es) sin cartón
-                </p>
-              )}
-              {res.estado === "acompanante" && (
-                <p className="mt-12 mb-0 texto-normal">
-                  El cartón ya fue entregado. <strong>Solo marca el ingreso</strong> de quien llega ahora.
-                </p>
-              )}
-            </>
-          ) : (
-            <div>{res.mensaje}</div>
-          )}
+            )}
+            {camara === "activa" && <span className="visor-estado">Cámara activa</span>}
+          </div>
+          {camara === "error" && <div className="error" role="alert">No se pudo abrir la cámara. Revisa los permisos o busca por RUT.</div>}
 
-          {a && (a.pendientes > 0 || a.personasPendientes > 0) && (
-            <div className="mt-8">
-              {a.pendientes > 0 && (
-                <Contador etiqueta="Cartones a entregar ahora" icono="ticket" valor={cartones} max={a.pendientes} onCambio={setCartones} />
+          <form className="card buscar-rut" onSubmit={(e) => { e.preventDefault(); if (rut) { ocupado.current = false; consultar({ rut }); } }}>
+            <h2>Buscar por RUT del alumno</h2>
+            <div className="en-linea">
+              <CampoRut value={rut} onChange={setRut} etiqueta="RUT del alumno" />
+              <button className="btn sec ajustado mt-0" disabled={cargando}>Buscar</button>
+            </div>
+          </form>
+        </div>
+
+        <div className="staff-col" aria-live="polite">
+          {!res && !error && (
+            <div className="espera">
+              {cargando ? (
+                <><Icono nombre="reloj" /><strong>Consultando…</strong></>
+              ) : (
+                <>
+                  <Icono nombre="escanear" />
+                  <strong>Esperando un QR</strong>
+                  <span>Acerca el código del apoderado a la cámara o busca por RUT.</span>
+                </>
               )}
-              {a.personasPendientes > 0 && (
-                <Contador etiqueta="Personas que ingresan ahora" icono="personas" valor={personas} max={a.personasPendientes} onCambio={setPersonas} />
-              )}
-              <button className="btn ok" onClick={registrar} disabled={cargando || cartones + personas === 0} aria-busy={cargando}>
-                {cargando ? "Registrando…" : "Registrar"}
-              </button>
             </div>
           )}
-          {exito && <div className="exito"><Icono nombre="checkCirculo" />{exito}</div>}
-          <button className="btn sec" onClick={siguiente}>Siguiente persona<Icono nombre="flecha" /></button>
-        </div>
-      )}
+          {error && (
+            <div className="error" role="alert">
+              {error}
+              {!res && (
+                <button type="button" className="btn sec pequeno mt-12" onClick={siguiente}>
+                  {camara === "activa" ? <><Icono nombre="escanear" />Reanudar escáner</> : "Continuar"}
+                </button>
+              )}
+            </div>
+          )}
 
-      <form className="card" onSubmit={(e) => { e.preventDefault(); if (rut) { ocupado.current = false; consultar({ rut }); } }}>
-        <h2><Icono nombre="buscar" />Buscar por RUT del alumno</h2>
-        <CampoRut value={rut} onChange={setRut} etiqueta="RUT del alumno" />
-        <button className="btn sec" disabled={cargando}>Buscar</button>
-      </form>
+          {res && (
+            <section className={`res-card ${tono}`} aria-labelledby="res-titulo">
+              <div className="res-cabeza">
+                <span className="res-icono" aria-hidden="true"><Icono nombre={iconoTitulo} /></span>
+                <h2 id="res-titulo">{titulo}</h2>
+              </div>
+              <div className="res-cuerpo">
+                {a ? (
+                  <>
+                    <div>
+                      <div className="alumno-nombre">{a.nombre}</div>
+                      <div className="muted chico">{a.curso} · RUT {formatearRut(a.rut)}</div>
+                    </div>
+                    <dl className="res-datos">
+                      {a.pagadas > 0 && (
+                        <div>
+                          <dt>Cartones entregados</dt>
+                          <dd>{a.entregadas}/{a.pagadas}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Personas ingresadas</dt>
+                        <dd>{a.ingresados}/{a.personas}</dd>
+                      </div>
+                    </dl>
+                    {a.presenciales > 0 && (
+                      <p className="muted chico mb-0">Incluye {a.presenciales} entrada(s) presencial(es) sin cartón</p>
+                    )}
+                    {res.estado === "acompanante" && (
+                      <p className="mb-0">
+                        El cartón ya fue entregado. <strong>Solo marca el ingreso</strong> de quien llega ahora.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="mb-0">{res.mensaje}</p>
+                )}
+
+                {a && (a.pendientes > 0 || a.personasPendientes > 0) && (
+                  <div className="res-registro">
+                    {a.pendientes > 0 && (
+                      <Contador etiqueta="Cartones a entregar ahora" valor={cartones} max={a.pendientes} onCambio={setCartones} />
+                    )}
+                    {a.personasPendientes > 0 && (
+                      <Contador etiqueta="Personas que ingresan ahora" valor={personas} max={a.personasPendientes} onCambio={setPersonas} />
+                    )}
+                    <button className="btn ok grande" onClick={registrar} disabled={cargando || cartones + personas === 0} aria-busy={cargando}>
+                      {cargando ? "Registrando…" : "Registrar"}
+                    </button>
+                  </div>
+                )}
+                {exito && <div className="exito"><Icono nombre="checkCirculo" />{exito}</div>}
+                <button className="btn sec" onClick={siguiente}>Siguiente persona<Icono nombre="flecha" /></button>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </main>
   );
 }

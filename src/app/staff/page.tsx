@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { config } from "@/lib/config";
 import { db, estadisticas, NOMBRE_MEDIO, type CompraConAlumno } from "@/lib/db";
 import { rangoDiaUtc } from "@/lib/periodo-venta";
@@ -9,7 +8,7 @@ import { rolActual } from "@/lib/sesion";
 import { siteKeyCaptcha } from "@/lib/proteccion";
 import Icono from "../Icono";
 import Login from "../Login";
-import BotonSalir from "./BotonSalir";
+import BarraStaff from "./BarraStaff";
 import Escaner from "./Escaner";
 import VentaPresencial from "./VentaPresencial";
 
@@ -22,22 +21,13 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 type FilaCompra = CompraConAlumno;
 
-function Pestanas({ tab }: { tab?: string }) {
-  return (
-    <nav className="pestanas">
-      <Link href="/staff" className={tab !== "presencial" ? "activa" : ""}><Icono nombre="escanear" />Escáner</Link>
-      <Link href="/staff?tab=presencial" className={tab === "presencial" ? "activa" : ""}><Icono nombre="recibo" />Venta presencial</Link>
-    </nav>
-  );
-}
-
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const rol = await rolActual();
   if (!rol) return <Login titulo="Acceso staff" captchaSiteKey={siteKeyCaptcha()} />;
 
   const { tab } = await searchParams;
   if (tab !== "presencial") {
-    return <Escaner><Pestanas tab={tab} /></Escaner>;
+    return <Escaner><BarraStaff rol={rol} seccion="escaner" /></Escaner>;
   }
 
   const { inicio: inicioHoy } = rangoDiaUtc(config.zonaHoraria);
@@ -52,34 +42,40 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const mp = hoy.mercadopago ?? { entradas: 0, monto: 0, ventas: 0 };
 
   return (
-    <main className="ancho">
-      <div className="cabecera">
-        <h1>Venta presencial · {config.evento.nombre}</h1>
-        <div className="acciones">
-          {rol === "admin" && <Link className="btn sec pequeno" href="/admin">Panel</Link>}
-          <BotonSalir />
-        </div>
-      </div>
-      <Pestanas tab={tab} />
-      <div className="dos-columnas">
+    <main className="ancho staff">
+      <BarraStaff rol={rol} seccion="presencial" />
+      <h1>Venta presencial</h1>
+      <div className="staff-cols">
         <VentaPresencial precio={precio.presencial} />
-        <div>
-          <div className="card">
-            <h2><Icono nombre="dinero" />Caja de hoy</h2>
-            <div className="stats">
-              <div className="stat"><div className="v">${ef.monto.toLocaleString("es-CL")}</div><div className="l"><Icono nombre="billete" />Efectivo · {ef.entradas} personas · {ef.ventas} ventas</div></div>
-              <div className="stat"><div className="v">${pos.monto.toLocaleString("es-CL")}</div><div className="l"><Icono nombre="tarjeta" />POS · {pos.entradas} personas · {pos.ventas} ventas</div></div>
-              <div className="stat"><div className="v">${mp.monto.toLocaleString("es-CL")}</div><div className="l"><Icono nombre="web" />Online hoy · {mp.entradas} entradas con cartón</div></div>
+        <div className="staff-col ancha">
+          <section className="card">
+            <h2>Caja de hoy</h2>
+            <div className="caja">
+              <div className="caja-tarjeta efectivo">
+                <div className="caja-titulo"><Icono nombre="billete" />Efectivo</div>
+                <div className="caja-monto">${ef.monto.toLocaleString("es-CL")}</div>
+                <div className="caja-detalle">{ef.entradas} personas · {ef.ventas} ventas</div>
+              </div>
+              <div className="caja-tarjeta pos">
+                <div className="caja-titulo"><Icono nombre="tarjeta" />POS</div>
+                <div className="caja-monto">${pos.monto.toLocaleString("es-CL")}</div>
+                <div className="caja-detalle">{pos.entradas} personas · {pos.ventas} ventas</div>
+              </div>
+              <div className="caja-tarjeta online">
+                <div className="caja-titulo"><Icono nombre="web" />Online hoy</div>
+                <div className="caja-monto">${mp.monto.toLocaleString("es-CL")}</div>
+                <div className="caja-detalle">{mp.entradas} entradas con cartón</div>
+              </div>
             </div>
             <p className="muted chico mt-12 mb-0">
               Entrada presencial: ${precio.presencial.toLocaleString("es-CL")} (1 persona, sin cartón). Usa el efectivo de esta tarjeta para cuadrar la caja al cierre.
             </p>
-          </div>
-          <div className="card">
+          </section>
+          <section className="card">
             <h2>Ventas presenciales de hoy</h2>
             <div className="tabla">
               <table>
-                <thead><tr><th>Hora</th><th>Alumno</th><th>Personas</th><th>Monto</th><th>Medio</th><th>Registró</th></tr></thead>
+                <thead><tr><th scope="col">Hora</th><th scope="col">Alumno</th><th scope="col">Personas</th><th scope="col">Monto</th><th scope="col">Medio</th><th scope="col">Registró</th></tr></thead>
                 <tbody>
                   {((ventasHoy || []) as FilaCompra[]).map((c) => (
                     <tr key={c.id}>
@@ -94,7 +90,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </main>

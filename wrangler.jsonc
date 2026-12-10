@@ -26,5 +26,14 @@
   "observability": { "enabled": true },
   // Conserva todas las variables y secretos configurados en el panel de Cloudflare al desplegar
   // (sin esto, cada deploy borraría las variables de entorno). ZONA_HORARIA usa America/Santiago por defecto.
-  "keep_vars": true
+  "keep_vars": true,
+  // Vistas previas de ramas (Workers Builds ejecuta `npx wrangler preview` fuera de main). No heredan nada
+  // de producción: cada una tiene su propio Durable Object vacío, sin variables ni secretos.
+  // A propósito no se declaran aquí el servicio WORKER_SELF_REFERENCE (llamaría al Worker de producción)
+  // ni el correo EMAIL (enviaría correos reales desde la vista previa); sin ellos, email.ts no envía nada.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "BINGO_DB", "class_name": "BingoDB" }]
+    }
+  }
 }
