@@ -13,6 +13,7 @@
   --marino: #2b2f8f;
   --marino-oscuro: #23277a;
   --rojo: #d7263d;
+  --verde-pago: color-mix(in srgb, var(--verde) 82%, var(--tinta));
   --amarillo: #f2b705;
   --verde: #1f9d63;
   --tinta: #15173a; /* texto sobre amarillo o blanco fijo */
@@ -270,6 +271,8 @@ input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
 .btn.sec:hover { background: var(--soft); filter: none; }
 /* Acción de pago o destacada */
 .btn.rojo { background: var(--rojo); color: #ffffff; min-height: 56px; border-radius: var(--radius-md); }
+/* Pago: el verde del logo oscurecido con la tinta para que el blanco tenga contraste AA (4,6:1) */
+.btn.pagar { background: var(--verde-pago); color: #ffffff; min-height: 56px; border-radius: var(--radius-md); }
 .btn.ok { background: var(--verde); color: #ffffff; }
 .btn.peligro { background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
 /* Tamaños compactos: siguen cumpliendo el objetivo táctil de 44 px */
@@ -292,7 +295,7 @@ input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
 
 /* Botón de pago con el logo de Mercado Pago. El SVG oficial trae un margen de protección
    (~13 % arriba/abajo y ~12 % a los lados) que se compensa con márgenes negativos. Va la versión
-   blanca: el botón de pago es rojo en ambos temas. */
+   blanca: el botón de pago es verde en ambos temas. */
 .logo-mp { display: block; height: 51px; width: auto; margin: -14px -16px; }
 
 
@@ -457,7 +460,7 @@ main.portada {
   .barra-pago button {
     font: inherit; font-weight: 700; font-size: 0.9375rem; border: 0; cursor: pointer;
     min-height: 48px; padding: 0 22px; border-radius: var(--radius-btn);
-    background: var(--rojo); color: #ffffff;
+    background: var(--verde-pago); color: #ffffff;
     display: inline-flex; align-items: center; gap: 8px;
   }
   .barra-pago button:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--focus); }

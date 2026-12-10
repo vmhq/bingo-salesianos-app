@@ -131,13 +131,13 @@ export default function Formulario({
       <Captcha siteKey={captchaSiteKey} />
 
       {error && <div className="error">{error}</div>}
-      <button className="btn rojo" type="submit" disabled={enviando} aria-busy={enviando} ref={boton}>
+      <button className="btn pagar" type="submit" disabled={enviando} aria-busy={enviando} ref={boton}>
         {enviando ? (
           "Redirigiendo a Mercado Pago…"
         ) : (
           <>
             Pagar con
-            {/* Logo oficial sin editar (incluye su margen de protección), en su versión blanca sobre el botón rojo */}
+            {/* Logo oficial sin editar (incluye su margen de protección), en su versión blanca sobre el botón verde */}
             <img className="logo-mp" src="/mercado-pago/mp-pluma-horizontal.svg" alt="Mercado Pago" width={126} height={51} />
           </>
         )}
