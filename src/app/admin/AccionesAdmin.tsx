@@ -1,23 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import Icono from "../Icono";
+import { notificar } from "../Notificaciones";
 
 export default function AccionesAdmin() {
-  const [msg, setMsg] = useState("");
-  const [cargando, setCargando] = useState(false);
+  const [cargando, setCargando] = useState<"conciliar" | "sesiones" | null>(null);
 
   async function conciliar() {
-    setCargando(true); setMsg("");
+    setCargando("conciliar");
     try {
       const r = await fetch("/api/admin/conciliar", { method: "POST" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
-      setMsg(`Revisadas ${d.revisadas} compras pendientes o expiradas · ${d.correos} correos reenviados · ${d.expiradas} expiradas`);
+      notificar(`Revisadas ${d.revisadas} compras pendientes o expiradas · ${d.correos} correos reenviados · ${d.expiradas} expiradas`);
       setTimeout(() => window.location.reload(), 1500);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Error");
+      notificar(e instanceof Error ? e.message : "Error", "error");
     } finally {
-      setCargando(false);
+      setCargando(null);
     }
   }
 
@@ -26,16 +27,16 @@ export default function AccionesAdmin() {
       "Se cerrarán TODAS las sesiones abiertas (staff de la puerta y directiva) y tendrán que volver a entrar con la contraseña. " +
       "Tú seguirás dentro. ¿Continuar?",
     )) return;
-    setCargando(true); setMsg("");
+    setCargando("sesiones");
     try {
       const r = await fetch("/api/admin/sesiones", { method: "POST" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
-      setMsg("✅ Sesiones cerradas. Si cambiaste una contraseña, recuerda actualizar el secreto en Cloudflare.");
+      notificar("Sesiones cerradas. Si cambiaste una contraseña, recuerda actualizar el secreto en Cloudflare.");
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Error");
+      notificar(e instanceof Error ? e.message : "Error", "error");
     } finally {
-      setCargando(false);
+      setCargando(null);
     }
   }
 
@@ -43,15 +44,16 @@ export default function AccionesAdmin() {
     <div className="card">
       <h2>Acciones</h2>
       <div className="acciones">
-        <button className="btn pequeno" onClick={conciliar} disabled={cargando}>
-          {cargando ? "Conciliando…" : "🔄 Conciliar con Mercado Pago"}
+        <button className="btn pequeno" onClick={conciliar} disabled={!!cargando} aria-busy={cargando === "conciliar"}>
+          {cargando === "conciliar" ? "Conciliando…" : <><Icono nombre="actualizar" />Conciliar con Mercado Pago</>}
         </button>
-        <a className="btn sec pequeno" href="/api/admin/export">⬇️ Descargar lista de pagados (CSV)</a>
-        <a className="btn sec pequeno" href="/api/admin/respaldo">💾 Descargar respaldo BD (JSON)</a>
-        <button className="btn sec pequeno" onClick={cerrarSesiones} disabled={cargando}>🚪 Cerrar todas las sesiones</button>
+        <a className="btn sec pequeno" href="/api/admin/export"><Icono nombre="descargar" />Descargar lista de pagados (CSV)</a>
+        <a className="btn sec pequeno" href="/api/admin/respaldo"><Icono nombre="baseDatos" />Descargar respaldo BD (JSON)</a>
+        <button className="btn sec pequeno" onClick={cerrarSesiones} disabled={!!cargando} aria-busy={cargando === "sesiones"}>
+          {cargando !== "sesiones" && <Icono nombre="salir" />}Cerrar todas las sesiones
+        </button>
       </div>
-      {msg && <div className="aviso">{msg}</div>}
-      <p className="muted" style={{ marginTop: 12, marginBottom: 0, fontSize: "0.85rem" }}>
+      <p className="muted chico mt-12 mb-0">
         Descarga la lista justo antes del evento como respaldo por si falla internet en la entrada.
         Usa “Cerrar todas las sesiones” si alguien perdió un celular con la sesión abierta o se filtró una contraseña.
       </p>

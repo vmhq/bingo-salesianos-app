@@ -7,6 +7,7 @@ import { precios } from "@/lib/precio";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
 import { siteKeyCaptcha } from "@/lib/proteccion";
+import Icono from "../Icono";
 import Login from "../Login";
 import BotonSalir from "./BotonSalir";
 import Escaner from "./Escaner";
@@ -24,8 +25,8 @@ type FilaCompra = CompraConAlumno;
 function Pestanas({ tab }: { tab?: string }) {
   return (
     <nav className="pestanas">
-      <Link href="/staff" className={tab !== "presencial" ? "activa" : ""}>📷 Escáner</Link>
-      <Link href="/staff?tab=presencial" className={tab === "presencial" ? "activa" : ""}>🧾 Venta presencial</Link>
+      <Link href="/staff" className={tab !== "presencial" ? "activa" : ""}><Icono nombre="escanear" />Escáner</Link>
+      <Link href="/staff?tab=presencial" className={tab === "presencial" ? "activa" : ""}><Icono nombre="recibo" />Venta presencial</Link>
     </nav>
   );
 }
@@ -52,7 +53,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="ancho">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div className="cabecera">
         <h1>Venta presencial · {config.evento.nombre}</h1>
         <div className="acciones">
           {rol === "admin" && <Link className="btn sec pequeno" href="/admin">Panel</Link>}
@@ -64,13 +65,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         <VentaPresencial precio={precio.presencial} />
         <div>
           <div className="card">
-            <h2>💰 Caja de hoy</h2>
+            <h2><Icono nombre="dinero" />Caja de hoy</h2>
             <div className="stats">
-              <div className="stat"><div className="v">${ef.monto.toLocaleString("es-CL")}</div><div className="l">💵 Efectivo · {ef.entradas} personas · {ef.ventas} ventas</div></div>
-              <div className="stat"><div className="v">${pos.monto.toLocaleString("es-CL")}</div><div className="l">💳 POS · {pos.entradas} personas · {pos.ventas} ventas</div></div>
-              <div className="stat"><div className="v">${mp.monto.toLocaleString("es-CL")}</div><div className="l">🌐 Online hoy · {mp.entradas} entradas con cartón</div></div>
+              <div className="stat"><div className="v">${ef.monto.toLocaleString("es-CL")}</div><div className="l"><Icono nombre="billete" />Efectivo · {ef.entradas} personas · {ef.ventas} ventas</div></div>
+              <div className="stat"><div className="v">${pos.monto.toLocaleString("es-CL")}</div><div className="l"><Icono nombre="tarjeta" />POS · {pos.entradas} personas · {pos.ventas} ventas</div></div>
+              <div className="stat"><div className="v">${mp.monto.toLocaleString("es-CL")}</div><div className="l"><Icono nombre="web" />Online hoy · {mp.entradas} entradas con cartón</div></div>
             </div>
-            <p className="muted" style={{ marginTop: 12, marginBottom: 0, fontSize: "0.85rem" }}>
+            <p className="muted chico mt-12 mb-0">
               Entrada presencial: ${precio.presencial.toLocaleString("es-CL")} (1 persona, sin cartón). Usa el efectivo de esta tarjeta para cuadrar la caja al cierre.
             </p>
           </div>
@@ -86,8 +87,8 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       <td>{c.alumnos ? <>{c.alumnos.nombre}<br /><span className="muted">{formatearRut(c.alumnos.rut)} · {c.alumnos.curso}</span></> : <span className="muted">Sin alumno</span>}</td>
                       <td>{c.cantidad}</td>
                       <td>${c.monto.toLocaleString("es-CL")}</td>
-                      <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span>{c.referencia && <><br /><span className="muted">#{c.referencia.split("__").pop()}</span></>}{c.mp_order_id && <><br /><span className="muted">auto ✅</span></>}</td>
-                      <td className="muted">{c.registrado_por?.replace(/^(admin|staff):?/, "") || "—"}{c.comprador_email && <><br />📩 {c.email_enviado_at ? "✅" : "❌"}</>}</td>
+                      <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span>{c.referencia && <><br /><span className="muted">#{c.referencia.split("__").pop()}</span></>}{c.mp_order_id && <><br /><span className="muted con-icono">auto<Icono nombre="check" /></span></>}</td>
+                      <td className="muted">{c.registrado_por?.replace(/^(admin|staff):?/, "") || "—"}{c.comprador_email && <><br /><EstadoCorreo enviado={!!c.email_enviado_at} /></>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -98,4 +99,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       </div>
     </main>
   );
+}
+
+function EstadoCorreo({ enviado }: { enviado: boolean }) {
+  return enviado
+    ? <span className="con-icono texto-ok"><Icono nombre="correo" etiqueta="Correo enviado" /><Icono nombre="check" /></span>
+    : <span className="con-icono texto-bad"><Icono nombre="correo" etiqueta="Correo sin enviar" /><Icono nombre="xCirculo" /></span>;
 }

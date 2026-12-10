@@ -71,21 +71,21 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
   const actual = terminales?.find((t) => t.id === valor);
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div className="mt-12">
       <label htmlFor="terminal">POS Point de esta caja</label>
       {!manual && terminales && terminales.length > 0 ? (
         <select id="terminal" value={valor} onChange={(e) => elegir(e.target.value)}>
           <option value="">— Elige el POS —</option>
           {terminales.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.id.split("__").pop()} · {t.operating_mode === "PDV" ? "conectado ✅" : "modo normal ⚠️"}
+              {t.id.split("__").pop()} · {t.operating_mode === "PDV" ? "conectado" : "modo normal (no recibe cobros)"}
             </option>
           ))}
         </select>
       ) : (
         <input id="terminal" value={valor} placeholder="ID del terminal (ej: NEWLAND_N950__N950NC...)" onChange={(e) => elegir(e.target.value.trim())} />
       )}
-      {cargando && <p className="muted" style={{ margin: "6px 0 0" }}>Consultando POS…</p>}
+      {cargando && <p className="muted mt-8 mb-0">Consultando POS…</p>}
       {terminales && terminales.length === 0 && !error && (
         <div className="aviso">No hay POS asociados a esta cuenta de Mercado Pago. Revisa que el Point esté vinculado a una caja en la app de Mercado Pago.</div>
       )}
@@ -98,17 +98,17 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
       {actual && actual.operating_mode !== "PDV" && (
         <div className="aviso">
           Este POS está en <strong>modo normal</strong>: no recibirá cobros de la app.{" "}
-          <button type="button" className="btn pequeno" style={{ marginTop: 8 }} onClick={() => cambiarModo(actual.id, "PDV")}>Conectar a la app (modo PDV)</button>
+          <button type="button" className="btn pequeno mt-8" onClick={() => cambiarModo(actual.id, "PDV")}>Conectar a la app (modo PDV)</button>
         </div>
       )}
       {actual && actual.operating_mode === "PDV" && (
-        <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.85rem" }}>
-          ✅ Conectado{actual.pos_id ? ` · caja ${actual.pos_id}${actual.store_id ? ` · sucursal ${actual.store_id}` : ""}` : ""}.{" "}
-          <button type="button" className="btn sec pequeno" style={{ padding: "4px 8px" }} onClick={() => cambiarModo(actual.id, "STANDALONE")}>Volver a modo normal</button>
+        <p className="muted chico mt-8 mb-0">
+          Conectado{actual.pos_id ? ` · caja ${actual.pos_id}${actual.store_id ? ` · sucursal ${actual.store_id}` : ""}` : ""}.{" "}
+          <button type="button" className="btn sec mini" onClick={() => cambiarModo(actual.id, "STANDALONE")}>Volver a modo normal</button>
         </p>
       )}
       {error && <div className="error">{error}</div>}
-      {manual && !error && <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.85rem" }}>Ingresa el ID del terminal manualmente.</p>}
+      {manual && !error && <p className="muted chico mt-8 mb-0">Ingresa el ID del terminal manualmente.</p>}
     </div>
   );
 }

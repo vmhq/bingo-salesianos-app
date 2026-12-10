@@ -80,7 +80,7 @@ export default function Captcha({ siteKey }: { siteKey: string }) {
         strategy="afterInteractive"
         onReady={dibujar}
       />
-      <div ref={ref} style={{ marginTop: 16, display: "flex", justifyContent: "center" }} />
+      <div ref={ref} className="captcha" />
     </>
   );
 }

@@ -34,3 +34,17 @@ export function formatearRut(rut: string): string {
   if (!cuerpo || !dv) return rut;
   return `${cuerpo.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}-${dv}`;
 }
+
+/**
+ * Formatea un RUT mientras se escribe: "123456785" -> "12.345.678-5".
+ * Toma el último carácter como dígito verificador, descarta K que no estén al final
+ * y corta en 9 caracteres (8 del cuerpo + DV). No valida: para eso está normalizarRut.
+ */
+export function formatearRutParcial(input: string): string {
+  const limpio = limpiarRut(input);
+  const dv = limpio.slice(-1);
+  const cuerpo = limpio.slice(0, -1).replace(/K/g, "");
+  const total = (cuerpo + dv).slice(0, 9);
+  if (total.length <= 1) return total;
+  return `${total.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}-${total.slice(-1)}`;
+}

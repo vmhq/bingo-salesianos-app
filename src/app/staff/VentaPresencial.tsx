@@ -6,6 +6,8 @@ import { formatearRut, normalizarRut } from "@/lib/rut";
 import TerminalPoint from "./TerminalPoint";
 import SelectorCurso from "../SelectorCurso";
 import { esCursoValido } from "@/lib/cursos";
+import CampoRut from "../CampoRut";
+import Icono from "../Icono";
 import { errorMontoPoint, MAX_CANTIDAD_COMPRA } from "@/lib/limites-point";
 
 /**
@@ -58,7 +60,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     setInfoRut("");
     if (!rut) return;
     const n = normalizarRut(rut);
-    if (!n) { setInfoRut("⚠️ RUT no válido"); return; }
+    if (!n) { setInfoRut("RUT no válido"); return; }
     setRut(formatearRut(n));
     try {
       const r = await fetch("/api/staff/consultar", {
@@ -227,31 +229,31 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     return (
       <div className="card">
         <div className="resultado ok">
-          <div className="grande">{res.duplicado ? "YA REGISTRADA ⚠️" : "PAGO REGISTRADO ✅"}</div>
+          <div className="grande"><Icono nombre={res.duplicado ? "alerta" : "checkCirculo"} />{res.duplicado ? "YA REGISTRADA" : "PAGO REGISTRADO"}</div>
           {res.alumno && (
             <>
               <div className="nombre">{res.alumno.nombre}</div>
               <div>{res.alumno.curso} · RUT {formatearRut(res.alumno.rut)}</div>
             </>
           )}
-          <div style={{ marginTop: 10, fontSize: "1.1rem" }}>
+          <div className="mt-8 texto-grande">
             {res.cantidad} entrada(s) presencial(es) · <strong>${res.monto.toLocaleString("es-CL")}</strong> · {NOMBRE[res.medio]}
           </div>
           {res.ingresar && !res.duplicado ? (
-            <div className="exito" style={{ marginTop: 12 }}>👥 Pueden ingresar {res.cantidad} persona(s) · sin cartón</div>
+            <div className="exito"><Icono nombre="personas" />Pueden ingresar {res.cantidad} persona(s) · sin cartón</div>
           ) : !res.duplicado && (
-            <div className="aviso" style={{ marginTop: 12 }}>Ingreso NO marcado: {res.alumno ? "deberán pasar por el escáner con el RUT o QR del alumno." : "márcalo en la puerta."}</div>
+            <div className="aviso"><Icono nombre="alerta" />Ingreso NO marcado: {res.alumno ? "deberán pasar por el escáner con el RUT o QR del alumno." : "márcalo en la puerta."}</div>
           )}
-          {res.correo === "enviado" && <div className="exito">📩 QR enviado por correo</div>}
+          {res.correo === "enviado" && <div className="exito"><Icono nombre="correo" />QR enviado por correo</div>}
           {res.correo === "error" && <div className="aviso">El correo aún no se envía.</div>}
           {res.correo === "retenido" && (
             <div className="aviso">
-              🔒 QR no enviado: ese correo no está autorizado para este RUT. Si la persona es de la familia,
+              <Icono nombre="candado" />QR no enviado: ese correo no está autorizado para este RUT. Si la persona es de la familia,
               autorízalo en <strong>Panel admin → Alumnos, correos y QR</strong>.
             </div>
           )}
         </div>
-        <button className="btn" onClick={nuevaVenta}>➕ Nueva venta</button>
+        <button className="btn" onClick={nuevaVenta}><Icono nombre="mas" />Nueva venta</button>
       </div>
     );
   }
@@ -263,18 +265,18 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         <div className={`resultado ${fallido ? "bad" : "warn"}`}>
           {!fallido ? (
             <>
-              <div className="grande">💳 ${cobro.monto.toLocaleString("es-CL")}</div>
+              <div className="grande"><Icono nombre="tarjeta" />${cobro.monto.toLocaleString("es-CL")}</div>
               <div className="nombre">
                 {cobro.estado === "en_terminal" ? "Pase la tarjeta en el POS"
                   : cobro.estado === "accion_requerida" ? "El POS pide una confirmación: revísalo"
                   : cobro.estado === "cancelacion_solicitada" ? "Cancelación solicitada, esperando al POS…"
                   : "Enviando cobro al POS…"}
               </div>
-              <div style={{ marginTop: 8 }}>{cantidad} entrada(s) presencial(es){conAlumno && nombre ? ` · ${nombre}` : ""}</div>
+              <div className="mt-8">{cantidad} entrada(s) presencial(es){conAlumno && nombre ? ` · ${nombre}` : ""}</div>
               {cobro.estado === "esperando" && (
-                <p style={{ marginTop: 10, marginBottom: 0 }}>Si el cobro no aparece en el POS, presiona <strong>Actualizar</strong> o el <strong>botón verde</strong> del terminal.</p>
+                <p className="mt-8 mb-0">Si el cobro no aparece en el POS, presiona <strong>Actualizar</strong> o el <strong>botón verde</strong> del terminal.</p>
               )}
-              <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>
+              <p className="muted mt-12 mb-0" aria-busy={!cobro.sondeoDetenido}>
                 {cobro.sondeoDetenido
                   ? "El sondeo automático se detuvo. Usa el botón de abajo para consultar de nuevo."
                   : "Esta pantalla se actualiza sola cuando Mercado Pago confirma el pago."}
@@ -283,7 +285,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
           ) : (
             <>
               <div className="grande">
-                {cobro.estado === "rechazado" ? "PAGO RECHAZADO ❌" : cobro.estado === "error_monto" ? "MONTO DISTINTO ⚠️" : "COBRO CANCELADO"}
+                <Icono nombre={cobro.estado === "error_monto" ? "alerta" : "xCirculo"} />
+                {cobro.estado === "rechazado" ? "PAGO RECHAZADO" : cobro.estado === "error_monto" ? "MONTO DISTINTO" : "COBRO CANCELADO"}
               </div>
               <div>
                 {cobro.estado === "error_monto"
@@ -296,13 +299,13 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         </div>
         {fallido ? (
           <>
-            <button className="btn" onClick={reintentar}>🔁 Reintentar (mismos datos)</button>
+            <button className="btn" onClick={reintentar}><Icono nombre="actualizar" />Reintentar (mismos datos)</button>
             <button className="btn sec" onClick={nuevaVenta}>Nueva venta</button>
           </>
         ) : (
           <>
             {cobro.sondeoDetenido && (
-              <button className="btn" onClick={consultarAhora}>🔄 Consultar estado ahora</button>
+              <button className="btn" onClick={consultarAhora}><Icono nombre="actualizar" />Consultar estado ahora</button>
             )}
             <button className="btn sec" onClick={cancelarCobro} disabled={cobro.estado === "cancelacion_solicitada"}>Cancelar cobro</button>
           </>
@@ -313,40 +316,40 @@ export default function VentaPresencial({ precio }: { precio: number }) {
 
   return (
     <form className="card" onSubmit={enviar}>
-      <h2>🧾 Venta presencial</h2>
-      <p className="muted" style={{ marginTop: -6 }}>
+      <h2><Icono nombre="recibo" />Venta presencial</h2>
+      <p className="muted">
         Solo ingreso, <strong>sin cartón</strong> · 1 persona por entrada · <strong>${precio.toLocaleString("es-CL")}</strong> c/u
       </p>
 
       <label>Medio de pago</label>
       <div className="acciones">
-        <button type="button" className={`btn pequeno ${medio === "point" ? "" : "sec"}`} onClick={() => setMedio("point")}>💳 POS Point</button>
-        <button type="button" className={`btn pequeno ${medio === "efectivo" ? "" : "sec"}`} onClick={() => setMedio("efectivo")}>💵 Efectivo</button>
+        <button type="button" className={`btn pequeno ${medio === "point" ? "" : "sec"}`} onClick={() => setMedio("point")}><Icono nombre="tarjeta" />POS Point</button>
+        <button type="button" className={`btn pequeno ${medio === "efectivo" ? "" : "sec"}`} onClick={() => setMedio("efectivo")}><Icono nombre="billete" />Efectivo</button>
       </div>
       {medio === "point" && <TerminalPoint valor={terminal} onCambio={setTerminal} />}
 
       <label>Cantidad de entradas (1 entrada = 1 persona)</label>
       <div className="contador">
-        <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))}>−</button>
-        <output>{cantidad}</output>
-        <button type="button" onClick={() => setCantidad((c) => Math.min(MAX_CANTIDAD_COMPRA, c + 1))}>+</button>
+        <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))} aria-label="Quitar una">−</button>
+        <output aria-live="polite">{cantidad}</output>
+        <button type="button" onClick={() => setCantidad((c) => Math.min(MAX_CANTIDAD_COMPRA, c + 1))} aria-label="Agregar una">+</button>
         <span className="muted">{cantidad} {cantidad === 1 ? "persona" : "personas"} · sin cartón</span>
       </div>
 
-      <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, marginTop: 16 }}>
-        <input type="checkbox" checked={ingresar} onChange={(e) => setIngresar(e.target.checked)} style={{ width: 22, height: 22 }} />
+      <label className="casilla">
+        <input type="checkbox" checked={ingresar} onChange={(e) => setIngresar(e.target.checked)} />
         Marcar el ingreso {medio === "point" ? "apenas se apruebe el pago" : "ahora"}
       </label>
 
-      <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, marginTop: 12 }}>
-        <input type="checkbox" checked={conAlumno} onChange={(e) => setConAlumno(e.target.checked)} style={{ width: 22, height: 22 }} />
+      <label className="casilla">
+        <input type="checkbox" checked={conAlumno} onChange={(e) => setConAlumno(e.target.checked)} />
         Asociar a un alumno (opcional)
       </label>
       {conAlumno && (
         <>
           <label htmlFor="vp-rut">RUT del alumno</label>
-          <input id="vp-rut" value={rut} onChange={(e) => setRut(e.target.value)} onBlur={buscarRut} placeholder="12.345.678-9" autoComplete="off" />
-          {infoRut && <p className="muted" style={{ marginTop: 6, marginBottom: 0 }}>{infoRut}</p>}
+          <CampoRut id="vp-rut" value={rut} onChange={setRut} onBlur={buscarRut} invalido={infoRut === "RUT no válido"} />
+          {infoRut && <p className="muted mt-8 mb-0">{infoRut}</p>}
           <div className="fila">
             <div>
               <label htmlFor="vp-nombre">Nombre del alumno</label>
@@ -380,17 +383,17 @@ export default function VentaPresencial({ precio }: { precio: number }) {
 
       {errorPoint && !error && <div className="error">{errorPoint}</div>}
       {error && <div className="error">{error}</div>}
-      <button className="btn ok" type="submit" disabled={enviando || !!errorPoint}>
+      <button className="btn ok" type="submit" disabled={enviando || !!errorPoint} aria-busy={enviando}>
         {enviando
           ? "Enviando…"
-          : medio === "point" ? "💳 Cobrar en POS" : medio === "pos" ? "Registrar pago POS (manual)" : "Registrar pago en efectivo"}
+          : medio === "point" ? <><Icono nombre="tarjeta" />Cobrar en POS</> : medio === "pos" ? "Registrar pago POS (manual)" : "Registrar pago en efectivo"}
       </button>
-      <p className="muted" style={{ fontSize: "0.85rem", marginTop: 10, marginBottom: 0 }}>
+      <p className="muted chico mt-12 mb-0">
         {medio === "pos" ? (
           <button type="button" className="btn sec pequeno" onClick={() => setMedio("point")}>Volver al cobro automático</button>
         ) : (
           <>¿El POS no responde o se cobró por fuera de la app?{" "}
-            <button type="button" className="btn sec pequeno" style={{ padding: "4px 8px" }} onClick={() => setMedio("pos")}>Registrar POS manualmente</button>
+            <button type="button" className="btn sec mini" onClick={() => setMedio("pos")}>Registrar POS manualmente</button>
           </>
         )}
       </p>

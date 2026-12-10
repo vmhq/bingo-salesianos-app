@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { formatearRut, normalizarRut } from "@/lib/rut";
+import { useEffect, useRef, useState } from "react";
+import { normalizarRut } from "@/lib/rut";
 import SelectorCurso from "./SelectorCurso";
 import Captcha, { reiniciarCaptcha } from "./Captcha";
+import CampoRut from "./CampoRut";
+import Icono from "./Icono";
 
 export default function Formulario({
   precio, maxPorCompra, reservaMin, captchaSiteKey,
@@ -16,15 +18,21 @@ export default function Formulario({
   const [rutError, setRutError] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  // En móvil, una barra fija con el total y "Pagar" aparece mientras el botón principal no está en pantalla
+  const boton = useRef<HTMLButtonElement>(null);
+  const [botonVisible, setBotonVisible] = useState(true);
+
+  useEffect(() => {
+    const b = boton.current;
+    if (!b || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setBotonVisible(e.isIntersecting));
+    io.observe(b);
+    return () => io.disconnect();
+  }, []);
 
   function validarRut() {
     if (!rut) return;
-    const n = normalizarRut(rut);
-    if (!n) setRutError("RUT no válido. Revisa el dígito verificador.");
-    else {
-      setRutError("");
-      setRut(formatearRut(n));
-    }
+    setRutError(normalizarRut(rut) ? "" : "RUT no válido. Revisa el dígito verificador.");
   }
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
@@ -68,12 +76,12 @@ export default function Formulario({
 
   return (
     <form className="card" onSubmit={enviar}>
-      <h2>Datos del alumno 🎒</h2>
+      <h2><Icono nombre="persona" />Datos del alumno</h2>
       <label htmlFor="rut">RUT del alumno</label>
-      <input
-        id="rut" name="rut" required inputMode="text" autoComplete="off" placeholder="12.345.678-9"
-        value={rut} onChange={(e) => setRut(e.target.value)} onBlur={validarRut}
-        aria-invalid={!!rutError}
+      <CampoRut
+        id="rut" name="rut" required value={rut} invalido={!!rutError}
+        onChange={(v) => { setRut(v); if (rutError && normalizarRut(v)) setRutError(""); }}
+        onBlur={validarRut}
       />
       {rutError && <div className="error">{rutError}</div>}
       <label htmlFor="alumnoNombre">Nombre completo del alumno</label>
@@ -81,7 +89,7 @@ export default function Formulario({
       <label htmlFor="curso">Curso</label>
       <SelectorCurso id="curso" name="curso" required />
 
-      <h2 style={{ marginTop: 24 }}>Datos de quien compra 💳</h2>
+      <h2 className="mt-24"><Icono nombre="tarjeta" />Datos de quien compra</h2>
       <label htmlFor="compradorNombre">Nombre</label>
       <input id="compradorNombre" name="compradorNombre" required minLength={3} maxLength={100} autoComplete="name" />
       <div className="fila">
@@ -114,7 +122,7 @@ export default function Formulario({
       <Captcha siteKey={captchaSiteKey} />
 
       {error && <div className="error">{error}</div>}
-      <button className="btn" type="submit" disabled={enviando}>
+      <button className="btn" type="submit" disabled={enviando} aria-busy={enviando} ref={boton}>
         {enviando ? (
           "Redirigiendo a Mercado Pago…"
         ) : (
@@ -126,9 +134,17 @@ export default function Formulario({
           </>
         )}
       </button>
-      <p className="muted" style={{ fontSize: "0.85rem", marginTop: 12, marginBottom: 0 }}>
+      <p className="muted chico mt-12 mb-0">
         Tienes {reservaMin} minutos para completar el pago. Usamos tus datos solo para gestionar tu entrada.
       </p>
+
+      <div className="barra-pago" hidden={botonVisible || enviando}>
+        <div className="resumen">
+          {cantidad} {cantidad === 1 ? "entrada" : "entradas"}
+          <strong>${(cantidad * precio).toLocaleString("es-CL")}</strong>
+        </div>
+        <button type="submit">Pagar<Icono nombre="flecha" /></button>
+      </div>
     </form>
   );
 }

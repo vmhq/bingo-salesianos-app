@@ -5,7 +5,9 @@ import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
 import { captchaActivo, siteKeyCaptcha } from "@/lib/proteccion";
+import Icono from "../Icono";
 import Login from "../Login";
+import Notificaciones from "../Notificaciones";
 import BotonSalir from "../staff/BotonSalir";
 import AccionesAdmin from "./AccionesAdmin";
 import GestionAlumno from "./GestionAlumno";
@@ -37,10 +39,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const personasPermitidas = s.vendidas * 2 + s.presenciales;
   const encabezado = (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div className="cabecera">
         <h1>Panel · {config.evento.nombre}</h1>
         <div className="acciones">
-          <Link className="btn sec pequeno" href="/staff">Escáner / presencial</Link>
+          <Link className="btn sec pequeno" href="/staff"><Icono nombre="escanear" />Escáner / presencial</Link>
           <BotonSalir />
         </div>
       </div>
@@ -56,22 +58,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="ancho">
+      <Notificaciones />
       {encabezado}
 
       {process.env.NODE_ENV === "production" && !captchaActivo() && (
         <div className="card aviso">
-          ⚠️ <strong>Cloudflare Turnstile no está activado.</strong> Configura <code>TURNSTILE_SITE_KEY</code> y{" "}
+          <Icono nombre="alerta" /><strong>Cloudflare Turnstile no está activado.</strong> Configura <code>TURNSTILE_SITE_KEY</code> y{" "}
           <code>TURNSTILE_SECRET_KEY</code> para proteger compras, reenvíos y el acceso del personal contra bots.
         </div>
       )}
 
       <div className="card">
-        <div className="total" style={{ marginTop: 0 }}>
-          <span>🌐 Entradas online (con cartón)</span>
+        <div className="total mt-0">
+          <span className="con-icono"><Icono nombre="web" />Entradas online (con cartón)</span>
           <strong>{s.vendidas.toLocaleString("es-CL")}</strong>
         </div>
-        <div className="total" style={{ marginTop: 6 }}>
-          <span>🏫 Entradas presenciales (solo ingreso)</span>
+        <div className="total mt-8">
+          <span className="con-icono"><Icono nombre="colegio" />Entradas presenciales (solo ingreso)</span>
           <strong>{s.presenciales.toLocaleString("es-CL")}</strong>
         </div>
         <span className="muted">
@@ -90,34 +93,34 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       />
 
       <div className="stats">
-        <div className="stat"><div className="v">${s.recaudado.toLocaleString("es-CL")}</div><div className="l">Recaudado (bruto)</div></div>
+        <div className="stat destacado"><div className="v">${s.recaudado.toLocaleString("es-CL")}</div><div className="l"><Icono nombre="grafico" />Recaudado (bruto)</div></div>
         {(["mercadopago", "efectivo", "pos"] as const).map((m) => (
           <div className="stat" key={m}>
             <div className="v">${(s.por_medio[m]?.monto ?? 0).toLocaleString("es-CL")}</div>
-            <div className="l">{NOMBRE_MEDIO[m]} · {s.por_medio[m]?.entradas ?? 0} {m === "mercadopago" ? "entradas con cartón" : "personas"}</div>
+            <div className="l"><Icono nombre={m === "mercadopago" ? "web" : m === "efectivo" ? "billete" : "tarjeta"} />{NOMBRE_MEDIO[m]} · {s.por_medio[m]?.entradas ?? 0} {m === "mercadopago" ? "entradas con cartón" : "personas"}</div>
           </div>
         ))}
-        <div className="stat"><div className="v">{s.alumnos}</div><div className="l">Alumnos con entradas</div></div>
-        <div className="stat"><div className="v">{s.compras}</div><div className="l">Pagos aprobados</div></div>
-        <div className="stat"><div className="v">{s.entregadas}</div><div className="l">Cartones entregados</div></div>
-        <div className="stat"><div className="v">{s.ingresados} / {personasPermitidas}</div><div className="l">Personas ingresadas</div></div>
-        <div className="stat"><div className="v">{s.pendientes}</div><div className="l">Compras pendientes</div></div>
-        <div className="stat"><div className="v">{s.correos_fallidos}</div><div className="l">Correos sin enviar</div></div>
-        <div className="stat"><div className="v">{s.retenidas ?? 0}</div><div className="l">🔒 QR retenidos</div></div>
-        <div className="stat"><div className="v">{loginFallidos ?? 0}</div><div className="l">🔑 Logins fallidos (24 h)</div></div>
+        <div className="stat"><div className="v">{s.alumnos}</div><div className="l"><Icono nombre="persona" />Alumnos con entradas</div></div>
+        <div className="stat"><div className="v">{s.compras}</div><div className="l"><Icono nombre="checkCirculo" />Pagos aprobados</div></div>
+        <div className="stat"><div className="v">{s.entregadas}</div><div className="l"><Icono nombre="ticket" />Cartones entregados</div></div>
+        <div className="stat"><div className="v">{s.ingresados} / {personasPermitidas}</div><div className="l"><Icono nombre="personas" />Personas ingresadas</div></div>
+        <div className="stat"><div className="v">{s.pendientes}</div><div className="l"><Icono nombre="reloj" />Compras pendientes</div></div>
+        <div className="stat"><div className="v">{s.correos_fallidos}</div><div className="l"><Icono nombre="correo" />Correos sin enviar</div></div>
+        <div className="stat"><div className="v">{s.retenidas ?? 0}</div><div className="l"><Icono nombre="candado" />QR retenidos</div></div>
+        <div className="stat"><div className="v">{loginFallidos ?? 0}</div><div className="l"><Icono nombre="llave" />Logins fallidos (24 h)</div></div>
       </div>
 
       <AccionesAdmin />
 
       {retenidas && retenidas.length > 0 && (
         <div className="card">
-          <h2>🔒 QR retenidos por revisar</h2>
-          <p className="muted" style={{ marginTop: 0, fontSize: "0.85rem" }}>
+          <h2><Icono nombre="candado" />QR retenidos por revisar</h2>
+          <p className="muted chico">
             Pagos con un correo que no está autorizado para ese RUT. Abre cada uno para autorizarlo o reembolsarlo en Mercado Pago.
           </p>
-          <ul style={{ margin: 0, paddingLeft: 18 }}>
+          <ul className="lista">
             {(retenidas as FilaCompra[]).map((c) => c.alumnos && (
-              <li key={c.id} style={{ marginBottom: 4 }}>
+              <li key={c.id}>
                 <Link href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>
                   {c.alumnos.nombre} ({formatearRut(c.alumnos.rut)})
                 </Link>{" "}
@@ -132,7 +135,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {eventos && eventos.length > 0 && (
         <div className="card">
-          <h2>⚠️ Alertas de pagos</h2>
+          <h2><Icono nombre="alerta" />Alertas de pagos</h2>
           <div className="tabla">
             <table>
               <thead><tr><th>Fecha</th><th>Origen</th><th>Pago MP</th><th>Resultado</th></tr></thead>
@@ -150,12 +153,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       )}
 
       <div className="card">
-        <h2>Compras recientes</h2>
-        <form style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          <input name="q" defaultValue={q} placeholder="Buscar por RUT o correo" />
-          <button className="btn pequeno">Buscar</button>
+        <h2><Icono nombre="recibo" />Compras recientes</h2>
+        <form className="en-linea" role="search">
+          <input name="q" defaultValue={q} placeholder="Buscar por RUT o correo" aria-label="Buscar por RUT o correo" />
+          <button className="btn pequeno"><Icono nombre="buscar" />Buscar</button>
         </form>
-        <div className="tabla">
+        <div className="tabla mt-12">
           <table>
             <thead>
               <tr><th>Fecha</th><th>Alumno</th><th>Comprador</th><th>Cant.</th><th>Monto</th><th>Medio / tipo</th><th>Cajero</th><th>Estado</th><th>Correo</th></tr>
@@ -170,8 +173,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td>${c.monto.toLocaleString("es-CL")}</td>
                   <td><div className="pila"><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></div></td>
                   <td><Cajero registradoPor={c.registrado_por} /></td>
-                  <td><div className="pila"><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>🔒 QR retenido</Link>}{c.mp_payment_id && <span className="muted">MP {c.mp_payment_id}</span>}</div></td>
-                  <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at ? "✅" : <span title={c.email_error || ""}>❌</span>}</td>
+                  <td><div className="pila"><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}><Icono nombre="candado" />QR retenido</Link>}{c.mp_payment_id && <span className="muted">MP {c.mp_payment_id}</span>}</div></td>
+                  <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at
+                    ? <span className="texto-ok"><Icono nombre="checkCirculo" etiqueta="Enviado" /></span>
+                    : <span className="texto-bad" title={c.email_error || ""}><Icono nombre="xCirculo" etiqueta="Sin enviar" /></span>}</td>
                 </tr>
               ))}
             </tbody>

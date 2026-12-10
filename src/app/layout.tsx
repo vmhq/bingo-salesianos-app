@@ -1,8 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { Fraunces, Inter } from "next/font/google";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { config } from "@/lib/config";
 import "./globals.css";
 import SelectorTema, { scriptTema } from "./SelectorTema";
+
+// Fuentes servidas desde el propio sitio (next/font): sin pedir nada a Google desde el navegador
+// y sin salto de diseño mientras cargan
+const serif = Fraunces({ subsets: ["latin"], axes: ["opsz"], variable: "--font-serif", display: "swap" });
+const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 const ORGANIZA = "Centro de Padres y Madres de Salesianos Alameda";
 const DIRECCION = "Ricardo Cumming 4, Santiago";
@@ -22,22 +29,16 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#151517" },
+    { media: "(prefers-color-scheme: dark)", color: "#141625" },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const nombre = config.evento.nombre;
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="es" className={`${serif.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: scriptTema }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap"
-        />
       </head>
       <body>
         <header className="topbar">
@@ -49,7 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <SelectorTema />
           </div>
         </header>
-        {children}
+        {/* Fundido suave al navegar entre páginas (sin efecto en navegadores que no lo soportan) */}
+        <ViewTransition>{children}</ViewTransition>
         <footer className="pie">
           <div className="pie-in">
             <img src="/logo-salesianos-160.png" alt="" width={35} height={44} className="logo-borde" />

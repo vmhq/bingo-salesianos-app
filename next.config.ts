@@ -2,14 +2,14 @@ import type { NextConfig } from "next";
 
 /** Cabeceras de seguridad para todas las páginas */
 const seguridad = [
-  // Restringe orígenes externos y evita clickjacking (compatible con Next.js, Turnstile, Google Fonts y cámara QR)
+  // Restringe orígenes externos y evita clickjacking (compatible con Next.js, Turnstile y cámara QR; las fuentes se sirven desde el sitio)
   {
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'",
       "img-src 'self' data: blob:",
       "media-src 'self' blob:",
       "frame-src https://challenges.cloudflare.com",
