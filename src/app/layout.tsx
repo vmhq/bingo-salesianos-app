@@ -51,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav className="nav-sitio" aria-label="Sitio">
               <NavSitio />
               <SelectorTema />
+              <div id="sesion-staff" />
             </nav>
           </div>
         </header>

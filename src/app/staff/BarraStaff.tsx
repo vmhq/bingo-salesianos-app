@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Badge } from "@cloudflare/kumo/components/badge";
 import { Tabs } from "@cloudflare/kumo/components/tabs";
@@ -11,6 +13,12 @@ import BotonSalir from "./BotonSalir";
  * Barra de las pantallas con sesión: secciones con Kumo Tabs, badge de rol (Staff o Directiva) y salir.
  */
 export default function BarraStaff({ rol, seccion = "escaner" }: { rol: Rol; seccion?: "escaner" | "presencial" | "panel" }) {
+  const [cabecera, setCabecera] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setCabecera(document.getElementById("sesion-staff"));
+  }, []);
+
   const tabs = [
     {
       value: "escaner",
@@ -59,12 +67,15 @@ export default function BarraStaff({ rol, seccion = "escaner" }: { rol: Rol; sec
         tabs={tabs}
         labels={{ scrollStart: "Desplazar secciones a la izquierda", scrollEnd: "Desplazar secciones a la derecha" }}
       />
-      <div className="barra-staff-fin">
-        <Badge variant={rol === "admin" ? "error" : "warning"}>
-          {rol === "admin" ? "Directiva" : "Staff"}
-        </Badge>
-        <BotonSalir />
-      </div>
+      {cabecera && createPortal(
+        <>
+          <Badge variant={rol === "admin" ? "error" : "warning"}>
+            {rol === "admin" ? "Directiva" : "Staff"}
+          </Badge>
+          <BotonSalir />
+        </>,
+        cabecera,
+      )}
     </div>
   );
 }
