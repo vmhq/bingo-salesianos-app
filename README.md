@@ -67,7 +67,7 @@ El esquema SQLite se actualiza automáticamente a la versión 2 al primer acceso
 - [ ] Revisar en Cloudflare Email Service → Email Sending que los envíos no estén rebotando ni topando el límite diario.
 - [ ] Descargar la **lista CSV** y el **respaldo JSON** desde `/admin` (por si falla internet).
 - [ ] Revisar en `/admin` las fechas de la venta online (o usar `VENTAS_ABIERTAS=false` para cerrarla a mano).
-- [ ] Cada puesto: abrir `/staff`, escribir el nombre del puesto y activar la cámara.
+- [ ] Cada persona abre `/staff` con la clave compartida, escribe su nombre y activa la cámara. Si cambia el operador en el mismo dispositivo, pulsa **Cambiar operador**. Al recargar se vuelve a pedir el nombre.
 
 ## Licencia
 

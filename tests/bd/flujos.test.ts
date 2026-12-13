@@ -11,6 +11,8 @@ mock.module("server-only", () => ({}));
 mock.module("../../src/lib/sesion.ts", () => ({ rolActual: async () => "staff", exigirRol: async () => true }));
 mock.module("../../src/lib/db.ts", () => ({
   db: cliente,
+  resumenPorToken: (token: string) => cliente().resumenPorToken(token),
+  resumenPorRut: (rut: string) => cliente().resumenPorRut(rut),
   registrarEvento: (...args: Parameters<typeof base.motor.registrarEvento>) => cliente().registrarEvento(...args),
   resumenPorId: (id: string) => cliente().resumenPorId(id),
   correosAutorizados: (id: string) => cliente().correosAutorizados(id),
@@ -27,6 +29,7 @@ const { POST: cobrar } = await import("../../src/app/api/staff/pos/cobrar/route.
 const { GET: estado } = await import("../../src/app/api/staff/pos/estado/route.ts");
 const { POST: cancelar } = await import("../../src/app/api/staff/pos/cancelar/route.ts");
 const { POST: manual } = await import("../../src/app/api/staff/venta-presencial/route.ts");
+const { POST: consultar } = await import("../../src/app/api/staff/consultar/route.ts");
 const { POST: entregar } = await import("../../src/app/api/staff/entregar/route.ts");
 const { procesarOrden } = await import("../../src/lib/point.ts");
 const { procesarPago, enviarCorreoCompra, conciliarTodo } = await import("../../src/lib/pagos.ts");
@@ -52,9 +55,31 @@ const point = () => ({ ...venta(), terminalId: "terminal-prueba" });
 const orden = (id: string) => ({ id: "orden1", external_reference: id, total_amount: "15000", status: "processed" });
 const pago = (id: string) => ({ id: 123, external_reference: id, currency_id: "CLP", transaction_amount: 15000, status: "approved" });
 
+test("la puerta exige nombre para el QR y el registro, y distingue operadores con el mismo rol", async () => {
+  const rut = "12345678-5";
+  const { alumnoId } = compraPagada(base.motor, { rut, cantidad: 2 });
+  const codigo = base.motor.resumenPorId(alumnoId)!.qr_token;
+  const datos = { alumnoId, cartones: 1, personas: 1 };
+  for (const puesto of [undefined, "   ", "123", "A".repeat(31)]) {
+    assert.equal((await consultar(peticion({ codigo, puesto }))).status, 400);
+    assert.equal((await entregar(peticion({ ...datos, operacionId: randomUUID(), puesto }))).status, 400);
+  }
+  const porRut = await consultar(peticion({ rut }));
+  assert.equal((await porRut.json()).estado, "ok");
+  for (const puesto of ["  Ana   Pérez ", "José"]) {
+    const consulta = await consultar(peticion({ codigo, puesto }));
+    assert.equal((await consulta.json()).estado, "ok");
+    assert.equal((await entregar(peticion({ ...datos, operacionId: randomUUID(), puesto }))).status, 200);
+  }
+  const { entregas, ingresos } = base.motor.exportarRespaldo();
+  for (const filas of [entregas, ingresos]) {
+    assert.deepEqual(filas.map((fila) => fila.staff), ["staff:Ana Pérez", "staff:José"]);
+  }
+});
+
 test("la API de puerta exige un identificador y tolera el reenvío parcial", async () => {
   const { alumnoId } = compraPagada(base.motor, { rut: rutNuevo(), cantidad: 2 });
-  const datos = { alumnoId, cartones: 1, personas: 1 };
+  const datos = { alumnoId, cartones: 1, personas: 1, puesto: "Ana" };
   assert.equal((await entregar(peticion(datos))).status, 400);
   const solicitud = { ...datos, operacionId: randomUUID() };
   for (let i = 0; i < 2; i++) {
