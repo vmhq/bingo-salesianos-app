@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { config } from "@/lib/config";
-import { db, estadisticas, NOMBRE_MEDIO, type CompraConAlumno } from "@/lib/db";
+import { db, estadisticas, type CompraConAlumno } from "@/lib/db";
 import { rangoDiaUtc } from "@/lib/periodo-venta";
 import { precios } from "@/lib/precio";
-import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
 import { siteKeyCaptcha } from "@/lib/proteccion";
 import Icono from "../Icono";
 import Login from "../Login";
 import BarraStaff from "./BarraStaff";
 import Escaner from "./Escaner";
+import TablaVentasHoy from "./TablaVentasHoy";
 import VentaPresencial from "./VentaPresencial";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +18,6 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const { tab } = await searchParams;
   return { title: tab === "presencial" ? "Venta presencial" : "Escáner" };
 }
-
-type FilaCompra = CompraConAlumno;
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const rol = await rolActual();
@@ -73,32 +71,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           </section>
           <section className="card">
             <h2>Ventas presenciales de hoy</h2>
-            <div className="tabla">
-              <table>
-                <thead><tr><th scope="col">Hora</th><th scope="col">Alumno</th><th scope="col">Personas</th><th scope="col">Monto</th><th scope="col">Medio</th><th scope="col">Registró</th></tr></thead>
-                <tbody>
-                  {((ventasHoy || []) as FilaCompra[]).map((c) => (
-                    <tr key={c.id}>
-                      <td>{new Date(c.pagado_at!).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" })}</td>
-                      <td>{c.alumnos ? <>{c.alumnos.nombre}<br /><span className="muted">{formatearRut(c.alumnos.rut)} · {c.alumnos.curso}</span></> : <span className="muted">Sin alumno</span>}</td>
-                      <td>{c.cantidad}</td>
-                      <td>${c.monto.toLocaleString("es-CL")}</td>
-                      <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span>{c.referencia && <><br /><span className="muted">#{c.referencia.split("__").pop()}</span></>}{c.mp_order_id && <><br /><span className="muted con-icono">auto<Icono nombre="check" /></span></>}</td>
-                      <td className="muted">{c.registrado_por?.replace(/^(admin|staff):?/, "") || "—"}{c.comprador_email && <><br /><EstadoCorreo enviado={!!c.email_enviado_at} /></>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <TablaVentasHoy ventas={(ventasHoy || []) as CompraConAlumno[]} />
           </section>
         </div>
       </div>
     </main>
   );
-}
-
-function EstadoCorreo({ enviado }: { enviado: boolean }) {
-  return enviado
-    ? <span className="con-icono texto-ok"><Icono nombre="correo" etiqueta="Correo enviado" /><Icono nombre="check" /></span>
-    : <span className="con-icono texto-bad"><Icono nombre="correo" etiqueta="Correo sin enviar" /><Icono nombre="xCirculo" /></span>;
 }

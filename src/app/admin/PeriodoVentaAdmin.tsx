@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@cloudflare/kumo/components/button";
 import Icono from "../Icono";
 import { notificar } from "../Notificaciones";
+import { usarConfirmar } from "../kumo/DialogoConfirmar";
 
 /** Fechas de la venta online. `inicio` y `termino` llegan ya convertidas a la hora de la zona del evento. */
 export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
@@ -12,6 +14,7 @@ export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
   const router = useRouter();
   const [valores, setValores] = useState({ inicio, termino });
   const [guardando, setGuardando] = useState(false);
+  const { confirmar, dialogo } = usarConfirmar();
   const cambio = valores.inicio !== inicio || valores.termino !== termino;
 
   async function enviar(nuevos: { inicio: string; termino: string }) {
@@ -36,14 +39,21 @@ export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
     enviar(valores);
   }
 
-  function quitarPeriodo() {
-    if (!confirm("Se borrarán las fechas de inicio y término. La venta online quedará abierta sin límite de fechas, salvo que esté cerrada con VENTAS_ABIERTAS=false. ¿Continuar?")) return;
+  async function quitarPeriodo() {
+    const ok = await confirmar({
+      titulo: "Quitar periodo de venta",
+      descripcion:
+        "Se borrarán las fechas de inicio y término. La venta online quedará abierta sin límite de fechas, salvo que esté cerrada con VENTAS_ABIERTAS=false.",
+      etiquetaConfirmar: "Dejar sin periodo",
+    });
+    if (!ok) return;
     setValores({ inicio: "", termino: "" });
     enviar({ inicio: "", termino: "" });
   }
 
   return (
     <form className="card" onSubmit={guardar}>
+      {dialogo}
       <h2><Icono nombre="calendario" />Periodo de venta online</h2>
       <p className="muted chico">{resumen}</p>
       <div className="fila">
@@ -62,10 +72,14 @@ export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
         Horas en {zona}. Deja una fecha vacía para no poner límite por ese lado. La venta presencial no cambia,
         y una compra ya iniciada se puede pagar mientras dure su reserva.
       </p>
-      <div className="acciones">
-        <button className="btn pequeno" disabled={!cambio || guardando} aria-busy={guardando}>{guardando ? "Guardando…" : "Guardar periodo"}</button>
+      <div className="kumo-acciones-fila mt-12">
+        <Button type="submit" variant="primary" disabled={!cambio || guardando} loading={guardando}>
+          {guardando ? "Guardando…" : "Guardar periodo"}
+        </Button>
         {/* Siempre visible: sin fechas guardadas queda desactivado, porque ya no hay periodo que quitar */}
-        <button type="button" className="btn sec pequeno" disabled={guardando || (!inicio && !termino)} onClick={quitarPeriodo}>Dejar sin periodo</button>
+        <Button type="button" variant="secondary" disabled={guardando || (!inicio && !termino)} onClick={quitarPeriodo}>
+          Dejar sin periodo
+        </Button>
       </div>
     </form>
   );

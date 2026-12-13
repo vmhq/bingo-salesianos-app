@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { Button, LinkButton } from "@cloudflare/kumo/components/button";
 import Icono from "../Icono";
 import { notificar } from "../Notificaciones";
+import { usarConfirmar } from "../kumo/DialogoConfirmar";
 
 export default function AccionesAdmin() {
   const [cargando, setCargando] = useState<"conciliar" | "sesiones" | null>(null);
+  const { confirmar, dialogo } = usarConfirmar();
 
   async function conciliar() {
     setCargando("conciliar");
@@ -23,10 +26,15 @@ export default function AccionesAdmin() {
   }
 
   async function cerrarSesiones() {
-    if (!confirm(
-      "Se cerrarán TODAS las sesiones abiertas (staff de la puerta y directiva) y tendrán que volver a entrar con la contraseña. " +
-      "Tú seguirás dentro. ¿Continuar?",
-    )) return;
+    const ok = await confirmar({
+      titulo: "Cerrar todas las sesiones",
+      descripcion:
+        "Se cerrarán todas las sesiones abiertas del staff de la puerta y de la directiva. Tendrán que volver a ingresar con la contraseña.",
+      aviso: "Tu sesión actual seguirá activa. Si cambiaste una contraseña, actualiza también el secreto en Cloudflare.",
+      etiquetaConfirmar: "Cerrar sesiones",
+      peligroso: true,
+    });
+    if (!ok) return;
     setCargando("sesiones");
     try {
       const r = await fetch("/api/admin/sesiones", { method: "POST" });
@@ -42,16 +50,45 @@ export default function AccionesAdmin() {
 
   return (
     <div className="card">
-      <h2>Acciones</h2>
-      <div className="lista-acciones">
-        <button className="btn pequeno" onClick={conciliar} disabled={!!cargando} aria-busy={cargando === "conciliar"}>
-          {cargando === "conciliar" ? "Conciliando…" : <><Icono nombre="actualizar" />Conciliar con Mercado Pago</>}
-        </button>
-        <a className="btn sec pequeno" href="/api/admin/export"><Icono nombre="descargar" />Descargar lista de pagados (CSV)</a>
-        <a className="btn sec pequeno" href="/api/admin/respaldo"><Icono nombre="baseDatos" />Descargar respaldo BD (JSON)</a>
-        <button className="btn sec pequeno peligro-texto" onClick={cerrarSesiones} disabled={!!cargando} aria-busy={cargando === "sesiones"}>
-          {cargando !== "sesiones" && <Icono nombre="salir" />}Cerrar todas las sesiones
-        </button>
+      {dialogo}
+      <h2><Icono nombre="actualizar" />Acciones</h2>
+      <div className="kumo-lista-acciones">
+        <Button
+          variant="primary"
+          size="lg"
+          loading={cargando === "conciliar"}
+          disabled={!!cargando}
+          icon={<Icono nombre="actualizar" />}
+          onClick={conciliar}
+        >
+          {cargando === "conciliar" ? "Conciliando…" : "Conciliar con Mercado Pago"}
+        </Button>
+        <LinkButton
+          variant="secondary"
+          size="lg"
+          href="/api/admin/export"
+          icon={<Icono nombre="descargar" />}
+        >
+          Descargar lista de pagados (CSV)
+        </LinkButton>
+        <LinkButton
+          variant="secondary"
+          size="lg"
+          href="/api/admin/respaldo"
+          icon={<Icono nombre="baseDatos" />}
+        >
+          Descargar respaldo BD (JSON)
+        </LinkButton>
+        <Button
+          variant="secondary-destructive"
+          size="lg"
+          loading={cargando === "sesiones"}
+          disabled={!!cargando}
+          icon={<Icono nombre="salir" />}
+          onClick={cerrarSesiones}
+        >
+          Cerrar todas las sesiones
+        </Button>
       </div>
       <p className="muted chico mt-12 mb-0">
         Descarga la lista justo antes del evento como respaldo por si falla internet en la entrada.

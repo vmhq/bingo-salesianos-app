@@ -1,9 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Badge } from "@cloudflare/kumo/components/badge";
+import { Banner } from "@cloudflare/kumo/components/banner";
+import { Button } from "@cloudflare/kumo/components/button";
+import { InlineCopyText } from "@cloudflare/kumo/components/inline-copy-text";
 import { formatearRut } from "@/lib/rut";
 import CampoRut from "../CampoRut";
 import Icono, { type NombreIcono } from "../Icono";
+import { notificar } from "../Notificaciones";
 
 type Alumno = {
   id: string; rut: string; nombre: string; curso: string;
@@ -182,7 +187,9 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       const partes = [];
       if (cartones > 0) partes.push(`${cartones} cartón(es) entregado(s)`);
       if (personas > 0) partes.push(`${personas} persona(s) ingresada(s)`);
-      setExito(partes.join(" · "));
+      const resumen = partes.join(" · ");
+      setExito(resumen);
+      notificar(resumen);
       const a = res.alumno;
       const nuevo: Alumno = {
         ...a,
@@ -242,13 +249,22 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
             )}
             {camara === "activa" && <span className="visor-estado">Cámara activa</span>}
           </div>
-          {camara === "error" && <div className="error" role="alert">No se pudo abrir la cámara. Revisa los permisos o busca por RUT.</div>}
+          {camara === "error" && (
+            <Banner
+              variant="error"
+              size="sm"
+              icon={<Icono nombre="alerta" />}
+              description="No se pudo abrir la cámara. Revisa los permisos o busca por RUT."
+            />
+          )}
 
           <form className="card buscar-rut" onSubmit={(e) => { e.preventDefault(); if (rut) { ocupado.current = false; consultar({ rut }); } }}>
             <h2>Buscar por RUT del alumno</h2>
             <div className="en-linea">
               <CampoRut value={rut} onChange={setRut} etiqueta="RUT del alumno" />
-              <button className="btn sec ajustado mt-0" disabled={cargando}>Buscar</button>
+              <Button type="submit" variant="primary" size="lg" disabled={cargando} loading={cargando} icon={<Icono nombre="buscar" />}>
+                Buscar
+              </Button>
             </div>
           </form>
         </div>
@@ -268,14 +284,18 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
             </div>
           )}
           {error && (
-            <div className="error" role="alert">
-              {error}
-              {!res && (
-                <button type="button" className="btn sec pequeno mt-12" onClick={siguiente}>
-                  {camara === "activa" ? <><Icono nombre="escanear" />Reanudar escáner</> : "Continuar"}
-                </button>
-              )}
-            </div>
+            <Banner
+              variant="error"
+              icon={<Icono nombre="xCirculo" />}
+              description={error}
+              action={
+                !res ? (
+                  <Banner.Action onClick={siguiente}>
+                    {camara === "activa" ? "Reanudar escáner" : "Continuar"}
+                  </Banner.Action>
+                ) : undefined
+              }
+            />
           )}
 
           {res && (
@@ -289,7 +309,16 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
                   <>
                     <div>
                       <div className="alumno-nombre">{a.nombre}</div>
-                      <div className="muted chico">{a.curso} · RUT {formatearRut(a.rut)}</div>
+                      <div className="kumo-acciones-fila mt-8">
+                        <Badge variant="info">{a.curso}</Badge>
+                        <InlineCopyText
+                          value={formatearRut(a.rut)}
+                          className="kumo-copiar"
+                          labels={{ copyAction: "Copiar RUT", copied: "RUT copiado" }}
+                        >
+                          {`RUT ${formatearRut(a.rut)}`}
+                        </InlineCopyText>
+                      </div>
                     </div>
                     <dl className="res-datos">
                       {a.pagadas > 0 && (
