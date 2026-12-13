@@ -221,34 +221,34 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       : res?.estado === "sin_pago" ? ["SIN PAGO", "cerrar"] : ["NO VÁLIDO", "cerrar"];
 
   return (
-    <main className="ancho staff">
+    <main className="ancho staff escaner">
       {destello && <div key={destello.n} className={`destello ${destello.clase}`} aria-hidden="true" />}
-      {children}
       <div className="staff-titulo">
         <h1>Entrada al bingo</h1>
-        <div className="campo-puesto">
-          <label htmlFor="puesto">Tu nombre (obligatorio)</label>
-          <div className="en-linea">
-            <input id="puesto" value={nombre} placeholder="Ej. Ana Pérez" required autoComplete="off"
-              maxLength={MAX_NOMBRE_OPERADOR} readOnly={camara === "activa" || camara === "iniciando" || cargando}
-              onChange={(e) => setNombre(e.target.value)} aria-describedby={!puesto ? "ayuda-puesto" : undefined} />
-            {camara === "activa" && (
-              <Button type="button" disabled={cargando} onClick={() => window.location.reload()}>
-                Cambiar operador
-              </Button>
-            )}
-          </div>
-          {!puesto && <div id="ayuda-puesto" className="muted chico">Ingresa tu nombre para activar la cámara o registrar ingresos.</div>}
-        </div>
+        {children}
       </div>
 
       <div className="staff-cols">
-        <div className="staff-col">
+        <div className="staff-col card controles-escaner">
+          <div className="campo-puesto">
+            <label htmlFor="puesto">Tu nombre <span className="muted">(obligatorio)</span></label>
+            <div className="en-linea">
+              <input id="puesto" value={nombre} placeholder="Ej. Ana Pérez" required autoComplete="off"
+                maxLength={MAX_NOMBRE_OPERADOR} readOnly={camara === "activa" || camara === "iniciando" || cargando}
+                onChange={(e) => setNombre(e.target.value)} />
+              {camara === "activa" && (
+                <Button type="button" disabled={cargando} onClick={() => window.location.reload()}>
+                  Cambiar operador
+                </Button>
+              )}
+            </div>
+          </div>
+
           <div className={`visor ${camara}`}>
             <div id="lector" />
             {camara !== "activa" && (
               <div className="visor-vacio">
-                <span className="visor-marco" aria-hidden="true" />
+                <Icono nombre="escanear" />
                 <button className="btn" onClick={iniciarCamara} disabled={!puesto || camara === "iniciando"} aria-busy={camara === "iniciando"}>
                   {camara !== "iniciando" && <Icono nombre="camara" />}
                   {camara === "iniciando" ? "Iniciando cámara…" : camara === "error" ? "Reintentar cámara" : "Activar cámara"}
@@ -266,11 +266,11 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
             />
           )}
 
-          <form className="card buscar-rut" onSubmit={(e) => { e.preventDefault(); if (rut && !cargando) { ocupado.current = false; consultar({ rut }); } }}>
-            <h2>Buscar por RUT del alumno</h2>
+          <form className="buscar-rut" onSubmit={(e) => { e.preventDefault(); if (puesto && rut && !cargando) { ocupado.current = false; consultar({ rut }); } }}>
+            <label htmlFor="rut-alumno">RUT del alumno</label>
             <div className="en-linea">
-              <CampoRut value={rut} onChange={setRut} etiqueta="RUT del alumno" />
-              <Button type="submit" variant="primary" size="lg" disabled={cargando} loading={cargando} icon={<Icono nombre="buscar" />}>
+              <CampoRut id="rut-alumno" value={rut} onChange={setRut} />
+              <Button type="submit" variant="primary" size="lg" disabled={!puesto || !rut || cargando} loading={cargando} icon={<Icono nombre="buscar" />}>
                 Buscar
               </Button>
             </div>
@@ -285,8 +285,12 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
               ) : (
                 <>
                   <Icono nombre="escanear" />
-                  <strong>Esperando un QR</strong>
-                  <span>Acerca el código del apoderado a la cámara o busca por RUT.</span>
+                  <strong>{camara === "activa" ? "Esperando un QR" : "Resultado de la consulta"}</strong>
+                  <span>{!puesto
+                    ? "Ingresa tu nombre para activar la cámara o buscar por RUT."
+                    : camara === "activa"
+                      ? "Acerca el código del apoderado a la cámara."
+                      : "Escanea un código QR o busca al alumno por RUT."}</span>
                 </>
               )}
             </div>
