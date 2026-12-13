@@ -5,6 +5,7 @@ import { Badge } from "@cloudflare/kumo/components/badge";
 import { Banner } from "@cloudflare/kumo/components/banner";
 import { Button } from "@cloudflare/kumo/components/button";
 import { InlineCopyText } from "@cloudflare/kumo/components/inline-copy-text";
+import { MAX_NOMBRE_OPERADOR, nombreOperador } from "@/lib/operador";
 import { formatearRut } from "@/lib/rut";
 import CampoRut from "../CampoRut";
 import Icono, { type NombreIcono } from "../Icono";
@@ -22,12 +23,6 @@ type Resultado = {
   alumno?: Alumno;
 };
 
-function leer(k: string) {
-  try { return localStorage.getItem(k) || ""; } catch { return ""; }
-}
-function guardar(k: string, v: string) {
-  try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ }
-}
 let audioCtx: AudioContext | null = null;
 
 function avisar(ok: boolean) {
@@ -72,7 +67,8 @@ function Contador({ etiqueta, valor, max, onCambio }: {
 }
 
 export default function Escaner({ children }: { children?: React.ReactNode }) {
-  const [puesto, setPuesto] = useState("");
+  const [nombre, setNombre] = useState("");
+  const puesto = nombreOperador(nombre);
   const [res, setRes] = useState<Resultado | null>(null);
   const [cartones, setCartones] = useState(0);
   const [personas, setPersonas] = useState(0);
@@ -88,8 +84,6 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
   const ocupado = useRef(false);
   const operacion = useRef<string | null>(null);
   const desmontado = useRef(false);
-
-  useEffect(() => setPuesto(leer("bingo_puesto")), []);
 
   useEffect(() => {
     desmontado.current = false;
@@ -116,7 +110,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
     } catch { /* */ }
     try {
       const r = await fetch("/api/staff/consultar", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, puesto }),
       });
       if (r.status === 401) { window.location.reload(); return; }
       // Un 502 o una página de error no traen JSON: no mostrar el error de parseo al staff
@@ -142,10 +136,10 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
     } finally {
       setCargando(false);
     }
-  }, [destellar]);
+  }, [destellar, puesto]);
 
   async function iniciarCamara() {
-    if (camara === "iniciando" || camara === "activa") return;
+    if (!puesto || camara === "iniciando" || camara === "activa") return;
     setCamara("iniciando");
     try {
       const { Html5Qrcode } = await import("html5-qrcode");
@@ -177,7 +171,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
   }
 
   async function registrar() {
-    if (!res?.alumno || cartones + personas === 0) return;
+    if (!puesto || !res?.alumno || cartones + personas === 0) return;
     setCargando(true); setError("");
     operacion.current ??= crypto.randomUUID();
     try {
@@ -233,9 +227,18 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       <div className="staff-titulo">
         <h1>Entrada al bingo</h1>
         <div className="campo-puesto">
-          <label htmlFor="puesto">Nombre del puesto / persona</label>
-          <input id="puesto" value={puesto} placeholder="Ej: Puerta 1 - Ana"
-            onChange={(e) => { setPuesto(e.target.value); guardar("bingo_puesto", e.target.value); }} />
+          <label htmlFor="puesto">Tu nombre (obligatorio)</label>
+          <div className="en-linea">
+            <input id="puesto" value={nombre} placeholder="Ej. Ana Pérez" required autoComplete="off"
+              maxLength={MAX_NOMBRE_OPERADOR} readOnly={camara === "activa" || camara === "iniciando" || cargando}
+              onChange={(e) => setNombre(e.target.value)} aria-describedby={!puesto ? "ayuda-puesto" : undefined} />
+            {camara === "activa" && (
+              <Button type="button" disabled={cargando} onClick={() => window.location.reload()}>
+                Cambiar operador
+              </Button>
+            )}
+          </div>
+          {!puesto && <div id="ayuda-puesto" className="muted chico">Ingresa tu nombre para activar la cámara o registrar ingresos.</div>}
         </div>
       </div>
 
@@ -246,7 +249,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
             {camara !== "activa" && (
               <div className="visor-vacio">
                 <span className="visor-marco" aria-hidden="true" />
-                <button className="btn" onClick={iniciarCamara} disabled={camara === "iniciando"} aria-busy={camara === "iniciando"}>
+                <button className="btn" onClick={iniciarCamara} disabled={!puesto || camara === "iniciando"} aria-busy={camara === "iniciando"}>
                   {camara !== "iniciando" && <Icono nombre="camara" />}
                   {camara === "iniciando" ? "Iniciando cámara…" : camara === "error" ? "Reintentar cámara" : "Activar cámara"}
                 </button>
@@ -358,7 +361,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
                     {a.personasPendientes > 0 && (
                       <Contador etiqueta="Personas que ingresan ahora" valor={personas} max={a.personasPendientes} onCambio={setPersonas} />
                     )}
-                    <button className="btn ok grande" onClick={registrar} disabled={cargando || cartones + personas === 0} aria-busy={cargando}>
+                    <button className="btn ok grande" onClick={registrar} disabled={!puesto || cargando || cartones + personas === 0} aria-busy={cargando}>
                       {cargando ? "Registrando…" : "Registrar"}
                     </button>
                   </div>

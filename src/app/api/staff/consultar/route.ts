@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { nombreOperador } from "@/lib/operador";
 import { resumenPorRut, resumenPorToken, type ResumenAlumno } from "@/lib/db";
 import { normalizarRut } from "@/lib/rut";
 import { exigirRol } from "@/lib/sesion";
@@ -22,12 +23,13 @@ function publico(a: ResumenAlumno) {
 
 export async function POST(req: Request) {
   if (!(await exigirRol("staff"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
-  const body = (await req.json().catch(() => ({}))) as { codigo?: unknown; rut?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { codigo?: unknown; rut?: unknown; puesto?: unknown };
   const codigo = typeof body.codigo === "string" ? body.codigo : "";
   const rut = typeof body.rut === "string" ? body.rut : "";
 
   let alumno: ResumenAlumno | null = null;
   if (codigo) {
+    if (!nombreOperador(body.puesto)) return NextResponse.json({ error: "Ingresa tu nombre para escanear" }, { status: 400 });
     const token = extraerToken(codigo);
     if (!token) return NextResponse.json({ estado: "invalido", mensaje: "QR no reconocido" });
     alumno = await resumenPorToken(token);

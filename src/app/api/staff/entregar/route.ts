@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { nombreOperador } from "@/lib/operador";
 import { db } from "@/lib/db";
 import { rolActual } from "@/lib/sesion";
 
@@ -22,9 +23,10 @@ export async function POST(req: Request) {
   if (!UUID.test(alumnoId) || !Number.isInteger(cartones) || !Number.isInteger(personas) || cartones < 0 || personas < 0 || cartones + personas === 0) {
     return NextResponse.json({ error: "Indica cartones y/o personas a registrar" }, { status: 400 });
   }
-  const puesto = typeof body.puesto === "string" ? body.puesto.replace(/[\r\n\t]+/g, " ").trim().slice(0, 30) : "";
+  const puesto = nombreOperador(body.puesto);
+  if (!puesto) return NextResponse.json({ error: "Ingresa tu nombre para registrar en la puerta" }, { status: 400 });
   try {
-    const fila = await db().registrarPuerta(alumnoId, cartones, personas, `${rol}${puesto ? `:${puesto}` : ""}`, body.operacionId);
+    const fila = await db().registrarPuerta(alumnoId, cartones, personas, `${rol}:${puesto}`, body.operacionId);
     return NextResponse.json({ ok: true, ...fila });
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
