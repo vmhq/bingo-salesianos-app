@@ -638,8 +638,16 @@ main footer { text-align: center; color: var(--muted); font-size: 0.9rem; margin
 .icono-tile.marino .icono { width: 26px; height: 26px; stroke-width: 2; }
 main.login .titulo-pagina { margin-top: clamp(8px, 6vh, 48px); }
 
-.barra-staff { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.barra-staff-fin { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.barra-staff { display: flex; justify-content: center; margin-bottom: 16px; }
+#sesion-staff:empty { display: none; }
+#sesion-staff:not(:empty) { display: flex; align-items: center; gap: 8px; }
+.nav-sitio:has(#sesion-staff:not(:empty)) { gap: 12px 20px; }
+@container (max-width: 720px) {
+  .nav-sitio:has(#sesion-staff:not(:empty)) { flex: 1 0 100%; justify-content: space-between; }
+}
+@container (max-width: 345px) {
+  .nav-sitio:has(#sesion-staff:not(:empty)) { justify-content: center; }
+}
 
 /* Control segmentado: enlaces de sección (aria-current) o botones de opción (aria-pressed) */
 .segmentado {
@@ -657,9 +665,8 @@ main.login .titulo-pagina { margin-top: clamp(8px, 6vh, 48px); }
   background: var(--card); color: var(--text); box-shadow: 0 2px 8px -4px var(--sombra-color);
 }
 .segmentado > a:focus-visible, .segmentado > button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
-@container (max-width: 560px) {
-  .barra-staff > .segmentado { display: flex; width: 100%; }
-  .barra-staff > .segmentado > a { flex: 1 1 auto; padding: 0 10px; gap: 6px; font-size: 0.86rem; }
+@container (max-width: 360px) {
+  .barra-staff .con-icono .icono { display: none; }
 }
 .segmentado.ancho-completo { display: flex; width: 100%; }
 .segmentado.ancho-completo > * { flex: 1; }
