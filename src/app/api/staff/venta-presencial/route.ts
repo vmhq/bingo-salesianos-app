@@ -1,87 +1,46 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { db, resumenPorId } from "@/lib/db";
-import { enviarCorreoCompra, obtenerCompra } from "@/lib/pagos";
-import { MAX_CANTIDAD_COMPRA } from "@/lib/limites-point";
+import { enviarCorreoCompra } from "@/lib/pagos";
 import { precioActual } from "@/lib/precio";
-import { normalizarRut } from "@/lib/rut";
-import { esCursoValido } from "@/lib/cursos";
 import { rolActual } from "@/lib/sesion";
+import { datosVenta, VentaManual } from "@/lib/venta-presencial";
 
 export const dynamic = "force-dynamic";
-
-/** Venta presencial (efectivo o POS manual): solo ingreso, 1 persona por entrada, RUT opcional. */
-const TextoOpcional = (max: number) =>
-  z.string().transform((s) => s.replace(/[\r\n\t]+/g, " ").trim()).pipe(z.string().max(max)).optional().default("");
-
-const Esquema = z.object({
-  id: z.uuid(),
-  rut: z.string().trim().max(20).optional().default(""),
-  alumnoNombre: TextoOpcional(100),
-  curso: z.string().trim().refine((c) => c === "" || esCursoValido(c), "Curso no válido").optional().default(""),
-  compradorNombre: TextoOpcional(100),
-  email: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email())]).optional().default(""),
-  telefono: z.string().trim().max(20).optional().default(""),
-  cantidad: z.coerce.number().int().min(1).max(MAX_CANTIDAD_COMPRA),
-  medio: z.enum(["efectivo", "pos"]),
-  referencia: TextoOpcional(60),
-  ingresar: z.boolean(),
-  puesto: TextoOpcional(30),
-});
 
 export async function POST(req: Request) {
   const rol = await rolActual();
   if (!rol) return NextResponse.json({ error: "Sesión expirada. Vuelve a entrar." }, { status: 401 });
-
-  let d: z.infer<typeof Esquema>;
-  try {
-    d = Esquema.parse(await req.json());
-  } catch {
-    return NextResponse.json({ error: "Revisa los datos del formulario (¿correo bien escrito?)." }, { status: 400 });
+  const datos = VentaManual.safeParse(await req.json().catch(() => null));
+  if (!datos.success) {
+    const motivo = datos.error.issues.find((e) => e.code === "custom");
+    return NextResponse.json({ error: motivo?.message ?? "Revisa los datos del formulario." }, { status: 400 });
   }
-  let rut = "";
-  if (d.rut) {
-    const n = normalizarRut(d.rut);
-    if (!n) return NextResponse.json({ error: "El RUT del alumno no es válido (o déjalo vacío)." }, { status: 400 });
-    rut = n;
-  }
-
-  const precio = await precioActual("presencial");
-  let fila: { resultado: "nuevo" | "duplicado"; compra_id: string; alumno_id: string | null };
+  const d = datos.data;
   try {
-    fila = await db().registrarVentaPresencial({
-      compraId: d.id,
-      rut,
-      alumnoNombre: d.alumnoNombre,
-      curso: d.curso,
-      cantidad: d.cantidad,
-      precio,
-      compradorNombre: d.compradorNombre,
-      email: rut ? d.email : "",
-      telefono: d.telefono,
+    const fila = await db().registrarVentaPresencial({
+      ...datosVenta(d, await precioActual("presencial"), rol),
       medio: d.medio,
       referencia: d.referencia,
-      staff: `${rol}${d.puesto ? `:${d.puesto}` : ""}`,
-      ingresar: d.ingresar,
+    });
+    const compra = await db().obtenerCompra(fila.compra_id);
+    if (!compra) throw new Error("Compra no encontrada");
+    const duplicado = fila.resultado === "duplicado";
+    let correo = "sin_correo";
+    if (duplicado) correo = "ya_registrada";
+    else if (compra.qr_retenido) correo = "retenido";
+    else if (compra.comprador_email) correo = (await enviarCorreoCompra(compra.id)) ? "enviado" : "error";
+
+    const alumno = await resumenPorId(fila.alumno_id);
+    return NextResponse.json({
+      ok: true, duplicado, correo,
+      monto: compra.monto, cantidad: compra.cantidad, ingresar: compra.entregar_al_pagar, medio: compra.medio_pago,
+      alumno: alumno && { nombre: alumno.nombre, curso: alumno.curso, rut: alumno.rut },
     });
   } catch (error) {
+    if (error instanceof Error && error.message.includes("VENTA_DISTINTA")) {
+      return NextResponse.json({ error: "La venta ya existe con otros datos. Verifica el registro en la caja." }, { status: 409 });
+    }
     console.error("registrar_venta_presencial", error);
-    return NextResponse.json({ error: "No se pudo registrar la venta. Intenta de nuevo." }, { status: 500 });
+    return NextResponse.json({ error: "No se pudo confirmar la venta. Reintenta con los mismos datos." }, { status: 500 });
   }
-
-  let correo: "enviado" | "sin_correo" | "error" | "ya_registrada" | "retenido" = "sin_correo";
-  if (fila.resultado === "duplicado") correo = "ya_registrada";
-  else if (rut && d.email) {
-    if ((await obtenerCompra(fila.compra_id))?.qr_retenido) correo = "retenido";
-    else correo = (await enviarCorreoCompra(fila.compra_id)) ? "enviado" : "error";
-  }
-
-  const alumno = await resumenPorId(fila.alumno_id);
-  return NextResponse.json({
-    ok: true,
-    duplicado: fila.resultado === "duplicado",
-    monto: precio * d.cantidad,
-    correo,
-    alumno: alumno && { nombre: alumno.nombre, curso: alumno.curso, rut: alumno.rut },
-  });
 }

@@ -92,3 +92,52 @@ test("una compra con QR retenido no permite retirar cartones ni ingresar persona
   const ok = puerta(base.motor, alumnoId, 1, 2);
   assert.deepEqual(ok, { pagadas: 1, entregadas: 1, ingresados: 2, presenciales: 0 });
 });
+
+test("un registro parcial reenviado solo descuenta una vez y exige los mismos datos", () => {
+  const { motor } = base;
+  const { alumnoId } = compraPagada(motor, { rut: rutNuevo(), cantidad: 3 });
+  const id = randomUUID();
+  const registrar = () => motor.registrarPuerta(alumnoId, 1, 1, "Puerta", id);
+  const original = registrar();
+  assert.deepEqual(registrar(), original);
+  assert.throws(() => motor.registrarPuerta(alumnoId, 1, 2, "Puerta", id), /OPERACION_DISTINTA/);
+  assert.equal(puerta(motor, alumnoId, 1, 1).ingresados, 2);
+  assert.deepEqual(registrar(), { pagadas: 3, presenciales: 0, entregadas: 2, ingresados: 2 });
+  assert.equal(motor.exportarRespaldo().operaciones_puerta.filter((op) => op.id === id).length, 1);
+});
+
+test("las operaciones fallidas se pueden corregir y reintentar", () => {
+  const { motor } = base;
+  const { alumnoId } = compraPagada(motor, { rut: rutNuevo() });
+  const id = randomUUID();
+  assert.throws(() => motor.registrarPuerta(alumnoId, 2, 1, "Puerta", id), /EXCEDE_CARTONES/);
+  assert.equal(motor.registrarPuerta(alumnoId, 1, 1, "Puerta", id).ingresados, 1);
+});
+
+for (const point of [false, true]) {
+  test(`ingreso inmediato retenido en ${point ? "Point" : "efectivo"} no consume el saldo online`, () => {
+    const local = crearBase();
+    try {
+      const m = local.motor;
+      const rut = rutNuevo();
+      const { alumnoId } = compraPagada(m, { rut });
+      const datos = {
+        compraId: randomUUID(), rut, alumnoNombre: "", curso: "", cantidad: 1, precio: 15000,
+        compradorNombre: "", email: "nuevo@ejemplo.cl", telefono: "", staff: "Caja", ingresar: true,
+      };
+      if (point) {
+        m.crearCompraPos({ ...datos, terminalId: "terminal1" });
+        pagar(m, datos.compraId);
+      } else m.registrarVentaPresencial({ ...datos, medio: "efectivo", referencia: "" });
+      assert.equal(m.obtenerCompra(datos.compraId)?.qr_retenido, true);
+      assert.equal(m.estadisticas(30, "2000", "2100").ingresados, 1);
+      assert.equal(m.resumenPorId(alumnoId)?.ingresados, 0);
+      assert.equal(puerta(m, alumnoId, 1, 2).ingresados, 2);
+      m.agregarCorreoAutorizado(alumnoId, datos.email);
+      assert.equal(m.resumenPorId(alumnoId)?.ingresados, 3);
+      assert.throws(() => puerta(m, alumnoId, 0, 1), /EXCEDE_PERSONAS/);
+    } finally {
+      local.cerrar();
+    }
+  });
+}

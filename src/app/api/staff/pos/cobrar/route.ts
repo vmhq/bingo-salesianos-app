@@ -1,95 +1,80 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db, registrarEvento } from "@/lib/db";
-import { crearOrdenPoint, ErrorMP } from "@/lib/point";
-import { errorMontoPoint, MAX_CANTIDAD_COMPRA } from "@/lib/limites-point";
+import { db, registrarEvento, type Compra } from "@/lib/db";
+import { crearOrdenPoint, ErrorMP, puedeRecuperarOrden } from "@/lib/point";
+import { errorMontoPoint } from "@/lib/limites-point";
 import { precioActual } from "@/lib/precio";
-import { normalizarRut } from "@/lib/rut";
-import { esCursoValido } from "@/lib/cursos";
 import { rolActual } from "@/lib/sesion";
+import { datosVenta, VentaPoint } from "@/lib/venta-presencial";
 
 export const dynamic = "force-dynamic";
 
-const TextoOpcional = (max: number) =>
-  z.string().transform((s) => s.replace(/[\r\n\t]+/g, " ").trim()).pipe(z.string().max(max)).optional().default("");
-
-const Esquema = z.object({
-  id: z.uuid(),
-  terminalId: z.string().trim().min(5).max(100),
-  rut: z.string().trim().max(20).optional().default(""),
-  alumnoNombre: TextoOpcional(100),
-  curso: z.string().trim().refine((c) => c === "" || esCursoValido(c), "Curso no válido").optional().default(""),
-  compradorNombre: TextoOpcional(100),
-  email: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email())]).optional().default(""),
-  telefono: z.string().trim().max(20).optional().default(""),
-  cantidad: z.coerce.number().int().min(1).max(MAX_CANTIDAD_COMPRA),
-  ingresar: z.boolean(),
-  puesto: TextoOpcional(30),
-});
+function respuesta(c: Compra) {
+  return NextResponse.json({ ok: true, compraId: c.id, orderId: c.mp_order_id, monto: c.monto, cantidad: c.cantidad });
+}
 
 export async function POST(req: Request) {
   const rol = await rolActual();
   if (!rol) return NextResponse.json({ error: "Sesión expirada. Vuelve a entrar." }, { status: 401 });
-  let d: z.infer<typeof Esquema>;
-  try {
-    d = Esquema.parse(await req.json());
-  } catch {
-    return NextResponse.json({ error: "Revisa los datos del formulario y el POS seleccionado." }, { status: 400 });
-  }
-  let rut = "";
-  if (d.rut) {
-    const n = normalizarRut(d.rut);
-    if (!n) return NextResponse.json({ error: "El RUT del alumno no es válido (o déjalo vacío)." }, { status: 400 });
-    rut = n;
-  }
-
-  const precio = await precioActual("presencial");
-  // MP crea la orden igual y el POS la recibe, pero el pago falla en el terminal: se corta antes.
-  const errorMonto = errorMontoPoint(precio * d.cantidad);
-  if (errorMonto) return NextResponse.json({ error: errorMonto }, { status: 400 });
-
-  let fila: { resultado: "nuevo" | "existente"; compra_id: string; estado: string; mp_order_id: string | null };
-  try {
-    fila = await db().crearCompraPos({
-      compraId: d.id,
-      rut,
-      alumnoNombre: d.alumnoNombre,
-      curso: d.curso,
-      cantidad: d.cantidad,
-      precio,
-      compradorNombre: d.compradorNombre,
-      email: rut ? d.email : "",
-      telefono: d.telefono,
-      staff: `${rol}${d.puesto ? `:${d.puesto}` : ""}`,
-      ingresar: d.ingresar,
-    });
-  } catch (error) {
-    console.error("crear_compra_pos", error);
-    return NextResponse.json({ error: "No se pudo crear el cobro. Intenta de nuevo." }, { status: 500 });
-  }
-  if (fila.mp_order_id || fila.estado !== "pendiente") {
-    return NextResponse.json({ ok: true, compraId: fila.compra_id, orderId: fila.mp_order_id });
+  const body = await req.json().catch(() => null);
+  const recuperar = z.strictObject({ recuperarId: z.uuid() }).safeParse(body);
+  let compra: Compra | null;
+  let nuevo = false;
+  if (recuperar.success) {
+    compra = await db().obtenerCompra(recuperar.data.recuperarId);
+  } else {
+    const datos = VentaPoint.safeParse(body);
+    if (!datos.success) {
+      const motivo = datos.error.issues.find((e) => e.code === "custom");
+      return NextResponse.json({ error: motivo?.message ?? "Revisa los datos y el POS seleccionado." }, { status: 400 });
+    }
+    const d = datos.data;
+    const precio = await precioActual("presencial");
+    const errorMonto = errorMontoPoint(precio * d.cantidad);
+    if (errorMonto && !(await db().obtenerCompra(d.id))) {
+      return NextResponse.json({ error: errorMonto }, { status: 400 });
+    }
+    try {
+      const fila = await db().crearCompraPos({ ...datosVenta(d, precio, rol), terminalId: d.terminalId });
+      nuevo = fila.resultado === "nuevo";
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("VENTA_DISTINTA")) {
+        return NextResponse.json({ error: "El cobro ya existe con otros datos. Verifica el registro en la caja." }, { status: 409 });
+      }
+      throw error;
+    }
+    compra = await db().obtenerCompra(d.id);
   }
 
-  const compra = await db().obtenerCompra(fila.compra_id);
+  if (!compra?.es_point) return NextResponse.json({ error: "Cobro no encontrado" }, { status: 404 });
+  if (compra.mp_order_id || compra.estado !== "pendiente") return respuesta(compra);
+  if (!compra.referencia || !puedeRecuperarOrden(compra)) {
+    return NextResponse.json({ error: "Verifica el cobro en el POS antes de continuar." }, { status: 409 });
+  }
+
+  // Siempre reconstruir el mismo cuerpo y la misma clave, aun si cambió el precio.
   try {
     const orden = await crearOrdenPoint({
-      compra: compra!,
-      terminalId: d.terminalId,
-      descripcion: `Bingo: ${d.cantidad} entrada(s) presencial(es)${d.alumnoNombre ? ` - ${d.alumnoNombre}` : ""}`,
+      compra,
+      terminalId: compra.referencia,
+      descripcion: `Bingo: ${compra.cantidad} entrada(s) presencial(es)${compra.alumno_nombre ? ` - ${compra.alumno_nombre}` : ""}`,
     });
-    await db().vincularOrdenPoint(fila.compra_id, orden.id, d.terminalId);
-    await registrarEvento("pos_cobrar", `ord:${orden.id}`, "orden_creada", { compra: fila.compra_id, orden });
-    return NextResponse.json({ ok: true, compraId: fila.compra_id, orderId: orden.id, monto: compra!.monto });
+    await db().vincularOrdenPoint(compra.id, orden.id);
+    await registrarEvento("pos_cobrar", `ord:${orden.id}`, "orden_creada", { compra: compra.id, orden });
+    return respuesta({ ...compra, mp_order_id: orden.id });
   } catch (e) {
-    console.error("crearOrdenPoint", e);
     await registrarEvento("pos_cobrar", null, "error_creando_orden", {
-      compra: fila.compra_id, terminal: d.terminalId, error: e instanceof Error ? e.message.slice(0, 500) : String(e),
+      compra: compra.id, terminal: compra.referencia, error: e instanceof Error ? e.message.slice(0, 500) : String(e),
     });
-    await db().marcarCompraExpirada(fila.compra_id, "error_creando_orden");
-    const msg = e instanceof ErrorMP
-      ? `Mercado Pago rechazó el cobro (${e.status}). ¿El POS está encendido, en modo PDV y en la misma cuenta? Detalle: ${e.message.slice(0, 200)}`
-      : "No se pudo enviar el cobro al POS. Revisa la conexión.";
-    return NextResponse.json({ error: msg }, { status: 502 });
+    // Un timeout, un 409 o una falla al guardar el ID no implican que el POS rechazó la orden.
+    if (nuevo && e instanceof ErrorMP && [400, 401, 403, 404, 422].includes(e.status)) {
+      await db().marcarCompraExpirada(compra.id, "error_creando_orden");
+    }
+    const actual = await db().obtenerCompra(compra.id);
+    if (actual && (actual.mp_order_id || actual.estado === "pagado")) return respuesta(actual);
+    if (actual?.estado === "expirado") {
+      return NextResponse.json({ error: "Mercado Pago rechazó la orden. Revisa el terminal.", rechazado: true }, { status: 502 });
+    }
+    return NextResponse.json({ error: "No se pudo confirmar el envío. Revisa el POS y recupera el mismo cobro." }, { status: 502 });
   }
 }

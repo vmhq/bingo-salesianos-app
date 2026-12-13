@@ -91,6 +91,7 @@ function aCompra(r: Record<string, unknown>): Compra {
     referencia: (r.referencia as string | null) ?? null,
     registrado_por: (r.registrado_por as string | null) ?? null,
     mp_order_id: (r.mp_order_id as string | null) ?? null,
+    es_point: Boolean(r.es_point),
     entregar_al_pagar: Boolean(r.entregar_al_pagar),
     qr_retenido: Boolean(r.qr_retenido),
     alumno_nombre: (r.alumno_nombre as string | null) ?? null,
@@ -241,12 +242,32 @@ export class MotorBingo {
     });
   }
 
+  /** Un ID de venta identifica el mismo pedido, incluso si después cambia el precio. */
+  private ventaExistente(p: DatosCrearCompraPos | DatosVentaPresencial): Compra | null {
+    if (!p.ingresar && !p.rut.trim()) throw new Error("INGRESO_SIN_RUT");
+    const c = this.obtenerCompra(p.compraId);
+    if (!c) return null;
+    const point = "terminalId" in p;
+    const rut = c.alumno_id
+      ? this.sql.exec<{ rut: string }>("SELECT rut FROM alumnos WHERE id = ?", c.alumno_id)[0]?.rut
+      : "";
+    if (c.es_point !== point || c.medio_pago !== (point ? "pos" : p.medio)
+      || c.referencia !== nullSiVacio(point ? p.terminalId : p.referencia)
+      || c.cantidad !== p.cantidad || c.entregar_al_pagar !== p.ingresar || rut !== p.rut
+      || c.comprador_email !== normalizarEmail(p.email)
+      || c.alumno_nombre !== nullSiVacio(p.alumnoNombre) || c.alumno_curso !== nullSiVacio(p.curso)
+      || c.comprador_nombre !== (nullSiVacio(p.compradorNombre) ?? "Venta presencial")
+      || c.comprador_telefono !== nullSiVacio(p.telefono)) {
+      throw new Error("VENTA_DISTINTA");
+    }
+    return c;
+  }
+
   /** Crea una compra POS pendiente de forma idempotente por compraId. */
   crearCompraPos(p: DatosCrearCompraPos): ResultadoCompraPos {
     return this.sql.transactionSync(() => {
-      const existente = this.sql.exec<Record<string, unknown>>("SELECT * FROM compras WHERE id = ?", p.compraId)[0];
-      if (existente) {
-        const c = aCompra(existente);
+      const c = this.ventaExistente(p);
+      if (c) {
         return { resultado: "existente", compra_id: c.id, estado: c.estado, mp_order_id: c.mp_order_id };
       }
 
@@ -265,9 +286,9 @@ export class MotorBingo {
         `INSERT INTO compras (
            id, alumno_id, cantidad, precio_unitario, monto, comprador_nombre,
            comprador_email, comprador_telefono, estado, medio_pago,
-           registrado_por, entregar_al_pagar, tipo_entrada,
+           registrado_por, entregar_al_pagar, tipo_entrada, es_point, referencia,
            alumno_nombre, alumno_curso, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', 'pos', ?, ?, 'ingreso', ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', 'pos', ?, ?, 'ingreso', 1, ?, ?, ?, ?, ?)`,
         p.compraId,
         alumnoId,
         p.cantidad,
@@ -278,6 +299,7 @@ export class MotorBingo {
         nullSiVacio(p.telefono),
         nullSiVacio(p.staff),
         p.ingresar ? 1 : 0,
+        p.terminalId,
         nullSiVacio(p.alumnoNombre),
         nullSiVacio(p.curso),
         ahora,
@@ -396,9 +418,8 @@ export class MotorBingo {
         throw new Error("MEDIO_INVALIDO");
       }
 
-      const existente = this.sql.exec<Record<string, unknown>>("SELECT * FROM compras WHERE id = ?", p.compraId)[0];
-      if (existente) {
-        const c = aCompra(existente);
+      const c = this.ventaExistente(p);
+      if (c) {
         return { resultado: "duplicado", compra_id: c.id, alumno_id: c.alumno_id };
       }
 
@@ -431,9 +452,9 @@ export class MotorBingo {
         `INSERT INTO compras (
            id, alumno_id, cantidad, precio_unitario, monto, comprador_nombre,
            comprador_email, comprador_telefono, estado, pagado_at,
-           medio_pago, referencia, registrado_por, tipo_entrada,
+           medio_pago, referencia, registrado_por, tipo_entrada, entregar_al_pagar,
            alumno_nombre, alumno_curso, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pagado', ?, ?, ?, ?, 'ingreso', ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pagado', ?, ?, ?, ?, 'ingreso', ?, ?, ?, ?, ?)`,
         p.compraId,
         alumnoId,
         p.cantidad,
@@ -446,6 +467,7 @@ export class MotorBingo {
         p.medio,
         nullSiVacio(p.referencia),
         nullSiVacio(p.staff),
+        p.ingresar ? 1 : 0,
         nullSiVacio(p.alumnoNombre),
         nullSiVacio(p.curso),
         ahora,
@@ -469,78 +491,81 @@ export class MotorBingo {
   }
 
   /** Registra entrega de cartones y/o ingreso de personas en la puerta sin superar lo pagado. */
-  registrarPuerta(alumnoId: string, cartones: number, personas: number, staff: string): ResultadoPuerta {
+  registrarPuerta(alumnoId: string, cartones: number, personas: number, staff: string, operacionId: string): ResultadoPuerta {
     return this.sql.transactionSync(() => {
-      const existe = this.sql.exec<{ ok: number }>("SELECT 1 AS ok FROM alumnos WHERE id = ?", alumnoId)[0];
-      if (!existe) throw new Error("NO_EXISTE");
-
-      const c = cartones ?? 0;
-      const p = personas ?? 0;
-      if (!Number.isInteger(c) || !Number.isInteger(p) || c < 0 || p < 0 || c + p === 0) {
+      if (!operacionId || !Number.isInteger(cartones) || !Number.isInteger(personas) || cartones < 0 || personas < 0 || cartones + personas === 0) {
         throw new Error("NADA_QUE_REGISTRAR");
       }
+      const alumno = this.resumenPorId(alumnoId);
+      if (!alumno) throw new Error("NO_EXISTE");
+      const { pagadas, presenciales, entregadas, ingresados } = alumno;
+      const previa = this.sql.exec<{ alumno_id: string; cartones: number; personas: number }>(
+        "SELECT alumno_id, cartones, personas FROM operaciones_puerta WHERE id = ?", operacionId,
+      )[0];
+      if (previa) {
+        if (previa.alumno_id !== alumnoId || previa.cartones !== cartones || previa.personas !== personas) {
+          throw new Error("OPERACION_DISTINTA");
+        }
+        return { pagadas, presenciales, entregadas, ingresados };
+      }
 
-      const pagadas = Number(
-        this.sql.exec<{ n: number }>(
-          `SELECT COALESCE(SUM(cantidad), 0) AS n FROM compras
-            WHERE alumno_id = ? AND estado = 'pagado' AND tipo_entrada = 'carton' AND qr_retenido = 0`,
-          alumnoId,
-        )[0]?.n ?? 0,
-      );
-      const presenciales = Number(
-        this.sql.exec<{ n: number }>(
-          `SELECT COALESCE(SUM(cantidad), 0) AS n FROM compras
-            WHERE alumno_id = ? AND estado = 'pagado' AND tipo_entrada = 'ingreso' AND qr_retenido = 0`,
-          alumnoId,
-        )[0]?.n ?? 0,
-      );
-      const entregadas = Number(
-        this.sql.exec<{ n: number }>(
-          "SELECT COALESCE(SUM(cantidad), 0) AS n FROM entregas WHERE alumno_id = ?",
-          alumnoId,
-        )[0]?.n ?? 0,
-      );
-      const ingresados = Number(
-        this.sql.exec<{ n: number }>(
-          "SELECT COALESCE(SUM(cantidad), 0) AS n FROM ingresos WHERE alumno_id = ?",
-          alumnoId,
-        )[0]?.n ?? 0,
-      );
-
-      if (entregadas + c > pagadas) throw new Error("EXCEDE_CARTONES");
-      if (ingresados + p > pagadas * 2 + presenciales) throw new Error("EXCEDE_PERSONAS");
+      if (entregadas + cartones > pagadas) throw new Error("EXCEDE_CARTONES");
+      if (ingresados + personas > pagadas * 2 + presenciales) throw new Error("EXCEDE_PERSONAS");
 
       const ahora = new Date().toISOString();
-      if (c > 0) {
+      this.sql.exec(
+        "INSERT INTO operaciones_puerta (id, alumno_id, cartones, personas, created_at) VALUES (?, ?, ?, ?, ?)",
+        operacionId, alumnoId, cartones, personas, ahora,
+      );
+      if (cartones > 0) {
         this.sql.exec(
           "INSERT INTO entregas (alumno_id, cantidad, staff, created_at) VALUES (?, ?, ?, ?)",
           alumnoId,
-          c,
+          cartones,
           nullSiVacio(staff),
           ahora,
         );
       }
-      if (p > 0) {
+      if (personas > 0) {
         this.sql.exec(
           "INSERT INTO ingresos (alumno_id, cantidad, staff, created_at) VALUES (?, ?, ?, ?)",
           alumnoId,
-          p,
+          personas,
           nullSiVacio(staff),
           ahora,
         );
       }
 
-      return { pagadas, entregadas: entregadas + c, ingresados: ingresados + p, presenciales };
+      return { pagadas, entregadas: entregadas + cartones, ingresados: ingresados + personas, presenciales };
     });
   }
 
   /** Registra un reembolso, quita el correo si no tiene otras compras pagadas y revoca el QR si corresponde. */
-  registrarReembolso(paymentId: string, mpStatus: string, nuevoToken: string): ResultadoReembolso {
+  registrarReembolso(paymentId: string, mpStatus: string, nuevoToken: string, compraPointId?: string): ResultadoReembolso {
     return this.sql.transactionSync(() => {
-      const fila = this.sql.exec<Record<string, unknown>>("SELECT * FROM compras WHERE mp_payment_id = ?", paymentId)[0];
-      if (!fila) return { resultado: "no_existe", alumno_afectado: null, qr_cambiado: false };
+      // Point admite un solo cobro por compra. La orden y el pago pueden avisar en
+      // cualquier orden. Checkout Pro, en cambio, permite pagos extra en un mismo link.
+      const desconocido = { resultado: "no_existe", alumno_afectado: null, qr_cambiado: false } as const;
+      const fila = compraPointId
+        ? this.sql.exec("SELECT * FROM compras WHERE id = ? AND es_point = 1", compraPointId)[0]
+        : this.sql.exec("SELECT * FROM compras WHERE mp_payment_id = ?", paymentId)[0];
+      if (!fila) return desconocido;
       const c = aCompra(fila);
-
+      if (compraPointId) {
+        const orden = paymentId.startsWith("ord:");
+        if (orden && paymentId !== `ord:${c.mp_order_id}`) return desconocido;
+        if (!orden && c.mp_payment_id && !c.mp_payment_id.startsWith("ord:") && c.mp_payment_id !== paymentId) {
+          return desconocido;
+        }
+        if (c.estado !== "pagado" && c.estado !== "reembolsado") {
+          // El reembolso llegó primero. No generar ingresos ni autorizar el correo.
+          this.sql.exec(
+            "UPDATE compras SET estado = 'reembolsado', mp_payment_id = ?, mp_status = ?, updated_at = ? WHERE id = ?",
+            paymentId, mpStatus, new Date().toISOString(), c.id,
+          );
+          return { resultado: "reembolsado", alumno_afectado: c.alumno_id, qr_cambiado: false };
+        }
+      }
       if (c.estado !== "pagado") {
         return { resultado: "ya_registrado", alumno_afectado: c.alumno_id, qr_cambiado: false };
       }
@@ -751,7 +776,7 @@ export class MotorBingo {
       ingresados: num("SELECT COALESCE(SUM(cantidad), 0) AS n FROM ingresos"),
       correos_fallidos: num(
         `SELECT COUNT(*) AS n FROM compras
-          WHERE estado = 'pagado' AND tipo_entrada = 'carton'
+          WHERE estado = 'pagado'
             AND comprador_email IS NOT NULL AND email_enviado_at IS NULL AND qr_retenido = 0`,
       ),
       retenidas: num("SELECT COUNT(*) AS n FROM compras WHERE estado = 'pagado' AND qr_retenido = 1"),
@@ -897,23 +922,12 @@ export class MotorBingo {
     );
   }
 
-  marcarCompraExpirada(compraId: string, mpStatus?: string, soloPendiente = false): void {
-    const ahora = new Date().toISOString();
-    const condPendiente = soloPendiente ? " AND estado = 'pendiente'" : "";
-    if (mpStatus !== undefined) {
-      this.sql.exec(
-        `UPDATE compras SET estado = 'expirado', mp_status = ?, updated_at = ? WHERE id = ?${condPendiente}`,
-        mpStatus,
-        ahora,
-        compraId,
-      );
-    } else {
-      this.sql.exec(
-        `UPDATE compras SET estado = 'expirado', updated_at = ? WHERE id = ?${condPendiente}`,
-        ahora,
-        compraId,
-      );
-    }
+  marcarCompraExpirada(compraId: string, mpStatus?: string): void {
+    this.sql.exec(
+      `UPDATE compras SET estado = 'expirado', mp_status = COALESCE(?, mp_status), updated_at = ?
+        WHERE id = ? AND estado = 'pendiente' AND (? <> 'error_creando_orden' OR mp_order_id IS NULL)`,
+      mpStatus ?? null, new Date().toISOString(), compraId, mpStatus ?? "",
+    );
   }
 
   actualizarEstadoPendienteMP(compraId: string, mpStatus: string): void {
@@ -925,21 +939,26 @@ export class MotorBingo {
     );
   }
 
-  vincularOrdenPoint(compraId: string, orderId: string, terminalId: string): void {
-    this.sql.exec(
-      "UPDATE compras SET mp_order_id = ?, referencia = ?, updated_at = ? WHERE id = ?",
-      orderId,
-      terminalId,
-      new Date().toISOString(),
-      compraId,
-    );
+  vincularOrdenPoint(compraId: string, orderId: string): void {
+    this.sql.transactionSync(() => {
+      const compra = this.obtenerCompra(compraId);
+      if (!orderId || !compra?.es_point || (compra.mp_order_id && compra.mp_order_id !== orderId)) {
+        throw new Error("ORDEN_DISTINTA");
+      }
+      if (!compra.mp_order_id) {
+        this.sql.exec(
+          "UPDATE compras SET mp_order_id = ?, updated_at = ? WHERE id = ?",
+          orderId, new Date().toISOString(), compraId,
+        );
+      }
+    });
   }
 
-  marcarCorreoEnviado(compraId: string): void {
+  marcarCorreoEnviado(compraId: string, token?: string): void {
     this.sql.exec(
-      "UPDATE compras SET email_enviado_at = ?, email_error = NULL WHERE id = ?",
-      new Date().toISOString(),
-      compraId,
+      `UPDATE compras SET email_enviado_at = ?, email_error = NULL WHERE id = ?
+        AND (? IS NULL OR (qr_retenido = 0 AND alumno_id IN (SELECT id FROM alumnos WHERE qr_token = ?)))`,
+      new Date().toISOString(), compraId, token ?? null, token ?? null,
     );
   }
 
@@ -957,8 +976,8 @@ export class MotorBingo {
       .exec<Record<string, unknown>>(
         `SELECT id, estado, mp_order_id
            FROM compras
-          WHERE estado IN ('pendiente', 'expirado')
-            AND (mp_preference_id IS NOT NULL OR mp_order_id IS NOT NULL)
+          WHERE ((estado IN ('pendiente', 'expirado') AND mp_preference_id IS NOT NULL)
+              OR (estado = 'pendiente' AND es_point = 1))
             AND created_at >= ?
           ORDER BY created_at ${dir}
           LIMIT ?`,
@@ -1171,13 +1190,13 @@ export class MotorBingo {
         ahora,
       );
       const retenidas = this.sql.exec<{ id: string }>(
-        "SELECT id FROM compras WHERE alumno_id = ? AND comprador_email = ? AND qr_retenido = 1",
+        "SELECT id FROM compras WHERE alumno_id = ? AND comprador_email = ? AND estado = 'pagado' AND qr_retenido = 1",
         alumnoId,
         email,
       );
       if (retenidas.length > 0) {
         this.sql.exec(
-          "UPDATE compras SET qr_retenido = 0, updated_at = ? WHERE alumno_id = ? AND comprador_email = ? AND qr_retenido = 1",
+          "UPDATE compras SET qr_retenido = 0, email_enviado_at = NULL, email_error = NULL, updated_at = ? WHERE alumno_id = ? AND comprador_email = ? AND estado = 'pagado' AND qr_retenido = 1",
           ahora,
           alumnoId,
           email,
@@ -1232,6 +1251,7 @@ export class MotorBingo {
       configuracion: this.sql.exec("SELECT * FROM configuracion ORDER BY clave"),
       alumnos: this.sql.exec("SELECT * FROM alumnos ORDER BY created_at"),
       compras: this.sql.exec("SELECT * FROM compras ORDER BY created_at"),
+      operaciones_puerta: this.sql.exec("SELECT * FROM operaciones_puerta ORDER BY created_at"),
       entregas: this.sql.exec("SELECT * FROM entregas ORDER BY id"),
       ingresos: this.sql.exec("SELECT * FROM ingresos ORDER BY id"),
       correos_autorizados: this.sql.exec("SELECT * FROM correos_autorizados ORDER BY created_at"),

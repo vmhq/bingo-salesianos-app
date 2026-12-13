@@ -52,6 +52,14 @@ bun run test:bd              # pruebas del motor SQLite en memoria
 
 GitLab CI (`.gitlab-ci.yml`) corre tipos, `bun run test`, `bun run test:bd` y el build en cada merge request y en cada push a una rama sin MR abierto. La imagen `node:26` debe coincidir con `.node-version` e instala la versión de Bun indicada en `package.json` (`packageManager`).
 
+## Reintentos en caja y puerta
+
+- **POS Point**. Si se pierde la conexión, revisa el terminal. La misma pestaña recupera el cobro al recargar. Si el POS no recibió la orden, usa **Recuperar el mismo cobro** durante los primeros cinco minutos. Se conservan el importe, el terminal y el identificador originales. Si sigue sin confirmación, verifica el resultado en Mercado Pago antes de iniciar otra venta.
+- **Efectivo y POS manual**. Si falla la respuesta, reintenta con los mismos datos. Si eliges registrar el ingreso después, debes indicar el RUT para que el escáner encuentre la compra.
+- **Puerta**. Si se corta la conexión al registrar, vuelve a pulsar **Registrar** en la misma ficha. El reintento conserva el identificador de la operación. Si ya cambiaste de ficha, consulta el saldo antes de marcar un nuevo ingreso.
+
+El esquema SQLite se actualiza automáticamente a la versión 2 al primer acceso. Tras actualizar la aplicación, recarga las pestañas de escáner que estuvieran abiertas para que envíen el identificador de cada operación.
+
 ## Día del evento ✅
 
 - [ ] Hacer una compra de prueba real y escanearla.

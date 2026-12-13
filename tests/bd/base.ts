@@ -13,7 +13,7 @@ export type BasePrueba = {
   cerrar: () => void;
 };
 
-export function crearBase(): BasePrueba {
+export function crearBase(preparar?: (sql: SqliteSincrono) => void): BasePrueba {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON;");
 
@@ -39,6 +39,7 @@ export function crearBase(): BasePrueba {
     },
   };
 
+  preparar?.(sql);
   const motor = new MotorBingo(sql);
   return {
     db,
@@ -113,7 +114,7 @@ export function compraPagada(
 }
 
 export function puerta(motor: MotorBingo, alumnoId: string, cartones: number, personas: number) {
-  return motor.registrarPuerta(alumnoId, cartones, personas, "Puerta prueba");
+  return motor.registrarPuerta(alumnoId, cartones, personas, "Puerta prueba", randomUUID());
 }
 
 export { randomUUID };

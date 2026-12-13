@@ -1,7 +1,6 @@
 import "server-only";
 import { config } from "./config";
-
-const API = "https://api.mercadopago.com";
+import { mp } from "./cliente-mp";
 
 export type PagoMP = {
   id: number;
@@ -13,24 +12,6 @@ export type PagoMP = {
   currency_id: string;
   date_approved?: string | null;
 };
-
-async function mp<T>(ruta: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API}${ruta}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${config.mpAccessToken()}`,
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) {
-    const texto = await res.text().catch(() => "");
-    throw new Error(`Mercado Pago ${res.status} en ${ruta}: ${texto.slice(0, 300)}`);
-  }
-  return (await res.json()) as T;
-}
 
 export async function crearPreferencia(opts: {
   compraId: string;

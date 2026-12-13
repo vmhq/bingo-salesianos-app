@@ -198,6 +198,7 @@ test("cobro POS: al aprobarse marca el ingreso y un segundo pago no crea una com
   const rut = rutNuevo();
   const id = randomUUID();
   base.motor.crearCompraPos({
+    terminalId: "terminal-prueba",
     compraId: id,
     rut,
     alumnoNombre: "Alumno",

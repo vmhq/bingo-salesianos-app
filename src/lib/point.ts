@@ -1,5 +1,6 @@
 import "server-only";
-import { config } from "./config";
+import { mp } from "./cliente-mp";
+export { ErrorMP } from "./cliente-mp";
 import { db, registrarEvento, type Compra } from "./db";
 import { aplicarReembolso, enviarCorreoCompra } from "./pagos";
 
@@ -8,30 +9,7 @@ import { aplicarReembolso, enviarCorreoCompra } from "./pagos";
  * El terminal debe estar en modo "PDV" (integrado) y en la misma cuenta de Mercado Pago.
  */
 
-const API = "https://api.mercadopago.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function mp<T>(ruta: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API}${ruta}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${config.mpAccessToken()}`,
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
-  const texto = await res.text();
-  if (!res.ok) throw new ErrorMP(res.status, `Mercado Pago ${res.status} en ${ruta}: ${texto.slice(0, 400)}`);
-  return (texto ? JSON.parse(texto) : {}) as T;
-}
-
-export class ErrorMP extends Error {
-  constructor(public status: number, mensaje: string) {
-    super(mensaje);
-  }
-}
 
 export type Terminal = { id: string; operating_mode?: string; pos_id?: number | string; store_id?: number | string; external_pos_id?: string };
 
@@ -57,6 +35,12 @@ export type OrdenMP = {
     payments?: { id?: string; status?: string; status_detail?: string; amount?: string; paid_amount?: string; tip_amount?: string }[];
   };
 };
+
+/** Permite recuperar el intento únicamente durante la vigencia original de la orden. */
+export function puedeRecuperarOrden(compra: Compra): boolean {
+  return !!compra.referencia && compra.es_point && !compra.mp_order_id && compra.estado === "pendiente"
+    && Date.now() - Date.parse(compra.created_at) < 5 * 60_000;
+}
 
 export async function crearOrdenPoint(opts: { compra: Compra; terminalId: string; descripcion: string }): Promise<OrdenMP> {
   const { compra } = opts;
@@ -121,21 +105,21 @@ async function registrarCambioOrden(compra: Compra, orden: OrdenMP, origen: stri
 export async function procesarOrden(orden: OrdenMP, origen: string): Promise<EstadoCobro> {
   const compraId = orden.external_reference || "";
   const compra = UUID.test(compraId) ? await db().obtenerCompra(compraId) : null;
-  if (!compra) {
+  if (!compra?.es_point || (compra.mp_order_id && compra.mp_order_id !== orden.id)) {
     await registrarEvento(origen, `ord:${orden.id}`, "sin_compra", { status: orden.status });
     return "rechazado";
   }
   const st = (orden.status || "").toLowerCase();
 
-  if (compra.estado === "pagado") {
-    // Reembolso hecho después (desde el POS o el panel de MP): la compra deja de contar
-    if (st === "refunded" && compra.mp_order_id === orden.id) {
-      const resultado = await aplicarReembolso(`ord:${orden.id}`, st);
-      await registrarEvento(origen, `ord:${orden.id}`, resultado === "reembolsado" ? "reembolsado" : `reembolso_${resultado}`, { compra: compra.id, medio: "pos" });
-      return "cancelado";
-    }
-    return "pagado";
+  // El webhook puede llegar antes que la respuesta del POST de creación.
+  if (!compra.mp_order_id) await db().vincularOrdenPoint(compra.id, orden.id);
+  if (compra.estado === "reembolsado") return "cancelado";
+  if (st === "refunded" || st === "charged_back") {
+    const resultado = await aplicarReembolso(`ord:${orden.id}`, st, compra.id);
+    await registrarEvento(origen, `ord:${orden.id}`, resultado, { compra: compra.id, medio: "pos" });
+    return "cancelado";
   }
+  if (compra.estado === "pagado") return "pagado";
   if (compra.estado === "pendiente") await registrarCambioOrden(compra, orden, origen);
 
   if (st === "processed") {
@@ -150,14 +134,13 @@ export async function procesarOrden(orden: OrdenMP, origen: string): Promise<Est
     const fila = await db().registrarPagoAprobado(compra.id, `ord:${orden.id}`, orden.status_detail || st);
     await registrarEvento(origen, `ord:${orden.id}`, fila.resultado, { compra: fila.compra_id, medio: "pos" });
     if (fila.resultado === "nuevo" && fila.compra_id) await enviarCorreoCompra(fila.compra_id);
-    return "pagado";
+    return (await db().obtenerCompra(compra.id))?.estado === "pagado" ? "pagado" : "cancelado";
   }
 
   if (FINALES_FALLIDOS[st]) {
     await db().marcarCompraExpirada(
       compra.id,
       `${st}${orden.status_detail ? `:${orden.status_detail}` : ""}`,
-      true,
     );
     return FINALES_FALLIDOS[st];
   }

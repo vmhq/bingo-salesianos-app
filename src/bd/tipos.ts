@@ -58,6 +58,7 @@ export type Compra = {
   referencia: string | null;
   registrado_por: string | null;
   mp_order_id: string | null;
+  es_point: boolean;
   entregar_al_pagar: boolean;
   /** pago registrado, pero el correo no está autorizado para el RUT: no se muestra ni envía el QR */
   qr_retenido: boolean;
@@ -111,6 +112,7 @@ export type DatosCrearCompra = {
 };
 
 export type DatosCrearCompraPos = {
+  terminalId: string;
   compraId: string;
   rut: string;
   alumnoNombre: string;
@@ -219,6 +221,7 @@ export type RespaldoBD = {
   configuracion: Record<string, unknown>[];
   alumnos: Record<string, unknown>[];
   compras: Record<string, unknown>[];
+  operaciones_puerta: Record<string, unknown>[];
   entregas: Record<string, unknown>[];
   ingresos: Record<string, unknown>[];
   correos_autorizados: Record<string, unknown>[];

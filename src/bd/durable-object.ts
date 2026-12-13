@@ -54,12 +54,12 @@ export class BingoDB extends DurableObject {
     return this.motor.registrarVentaPresencial(p);
   }
 
-  registrarPuerta(alumnoId: string, cartones: number, personas: number, staff: string): ResultadoPuerta {
-    return this.motor.registrarPuerta(alumnoId, cartones, personas, staff);
+  registrarPuerta(alumnoId: string, cartones: number, personas: number, staff: string, operacionId: string): ResultadoPuerta {
+    return this.motor.registrarPuerta(alumnoId, cartones, personas, staff, operacionId);
   }
 
-  registrarReembolso(paymentId: string, mpStatus: string, nuevoToken: string): ResultadoReembolso {
-    return this.motor.registrarReembolso(paymentId, mpStatus, nuevoToken);
+  registrarReembolso(paymentId: string, mpStatus: string, nuevoToken: string, compraPointId?: string): ResultadoReembolso {
+    return this.motor.registrarReembolso(paymentId, mpStatus, nuevoToken, compraPointId);
   }
 
   intentoLogin(ip: string, maxIp?: number, maxGlobal?: number, ventanaMin?: number): ResultadoIntentoLogin {
@@ -150,20 +150,20 @@ export class BingoDB extends DurableObject {
     this.motor.guardarPreferenciaMP(compraId, preferenceId);
   }
 
-  marcarCompraExpirada(compraId: string, mpStatus?: string, soloPendiente?: boolean): void {
-    this.motor.marcarCompraExpirada(compraId, mpStatus, soloPendiente);
+  marcarCompraExpirada(compraId: string, mpStatus?: string): void {
+    this.motor.marcarCompraExpirada(compraId, mpStatus);
   }
 
   actualizarEstadoPendienteMP(compraId: string, mpStatus: string): void {
     this.motor.actualizarEstadoPendienteMP(compraId, mpStatus);
   }
 
-  vincularOrdenPoint(compraId: string, orderId: string, terminalId: string): void {
-    this.motor.vincularOrdenPoint(compraId, orderId, terminalId);
+  vincularOrdenPoint(compraId: string, orderId: string): void {
+    this.motor.vincularOrdenPoint(compraId, orderId);
   }
 
-  marcarCorreoEnviado(compraId: string): void {
-    this.motor.marcarCorreoEnviado(compraId);
+  marcarCorreoEnviado(compraId: string, token?: string): void {
+    this.motor.marcarCorreoEnviado(compraId, token);
   }
 
   registrarErrorCorreo(compraId: string, error: string): void {

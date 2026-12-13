@@ -1,5 +1,6 @@
 import "server-only";
 import QRCode from "qrcode";
+import { createHash } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { config } from "./config";
 import { formatearRut } from "./rut";
@@ -71,7 +72,10 @@ export async function enviarCorreoEntrada(opts: {
 </div></body></html>`;
 
   const asunto = `${actualizado ? "Tu QR actualizado" : "Tu entrada"} para ${ev.nombre} – ${alumno.nombre}`.replace(/[\r\n\t]+/g, " ").trim();
-  await enviarUnaVez(opts.idempotencia, {
+  // Un nuevo QR debe poder enviarse incluso para la misma compra. Evitar incluir
+  // el token de acceso en la clave que se guarda, se registra o se envía al proveedor.
+  const clave = createHash("sha256").update(`${opts.idempotencia}:${alumno.qr_token}`).digest("hex");
+  await enviarUnaVez(`qr-${clave}`, {
     de: config.emailFrom(),
     para: opts.para,
     responderA: config.emailReplyTo() || undefined,

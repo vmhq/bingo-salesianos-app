@@ -12,14 +12,16 @@ export async function POST(req: Request) {
   const { compra: id } = (await req.json().catch(() => ({}))) as { compra?: string };
   if (!id || !UUID.test(id)) return NextResponse.json({ error: "Compra inválida" }, { status: 400 });
   const compra = await db().obtenerCompra(id);
-  if (!compra?.mp_order_id) return NextResponse.json({ error: "Cobro no encontrado" }, { status: 404 });
+  if (!compra?.es_point || !compra.mp_order_id) return NextResponse.json({ error: "Cobro no encontrado" }, { status: 404 });
   if (compra.estado === "pagado") return NextResponse.json({ estado: "pagado" });
 
   try {
     await cancelarOrden(compra.mp_order_id);
   } catch (e) {
     // Si ya está en la pantalla del POS, MP exige cancelarlo en el propio terminal
-    const estado = await procesarOrden(await obtenerOrden(compra.mp_order_id), "pos_cancelar").catch(() => "esperando");
+    const estado = await obtenerOrden(compra.mp_order_id)
+      .then((orden) => procesarOrden(orden, "pos_cancelar"))
+      .catch(() => "esperando");
     if (estado === "pagado") return NextResponse.json({ estado });
     const conflicto = e instanceof ErrorMP && e.status === 409;
     return NextResponse.json(
@@ -32,6 +34,8 @@ export async function POST(req: Request) {
       { status: 409 },
     );
   }
-  const estado = await procesarOrden(await obtenerOrden(compra.mp_order_id), "pos_cancelar");
+  const estado = await obtenerOrden(compra.mp_order_id)
+    .then((orden) => procesarOrden(orden, "pos_cancelar"))
+    .catch(() => "cancelacion_solicitada");
   return NextResponse.json({ estado });
 }

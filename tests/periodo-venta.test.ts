@@ -97,3 +97,16 @@ test("rangoDiaUtc calcula [inicio, fin) del día local en verano e invierno", ()
     fin: "2026-06-11T04:00:00.000Z",
   });
 });
+
+test("el salto de medianoche en Santiago no incluye las 23 horas del día anterior en la caja", () => {
+  const anterior = rangoDiaUtc(Z, Date.parse("2026-09-06T03:59:59Z"));
+  const domingo = rangoDiaUtc(Z, Date.parse("2026-09-06T04:00:00Z"));
+  assert.equal(anterior.fin, domingo.inicio);
+  assert.deepEqual(domingo, { inicio: "2026-09-06T04:00:00.000Z", fin: "2026-09-07T03:00:00.000Z" });
+  assert.equal(localAUtc("2026-09-06T00:15", Z), "2026-09-06T04:15:00.000Z");
+});
+
+test("la caja conserva la hora repetida al terminar el horario de verano", () => {
+  const dia = rangoDiaUtc(Z, Date.parse("2026-04-05T03:30:00Z"));
+  assert.deepEqual(dia, { inicio: "2026-04-04T03:00:00.000Z", fin: "2026-04-05T04:00:00.000Z" });
+});
