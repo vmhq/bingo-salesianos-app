@@ -1,0 +1,175 @@
+@import "@cloudflare/kumo/styles/standalone";
+
+/*
+ * Armonización de tokens de @cloudflare/kumo con la identidad visual de Salesianos Alameda.
+ * Solo se carga en /admin y /staff (vía sus layout.tsx) para mantener las rutas públicas livianas.
+ */
+:root,
+[data-mode="dark"] {
+  --font-sans: var(--sans);
+
+  /* Marca Salesianos en lugar del naranjo por defecto de Cloudflare */
+  --color-kumo-brand: var(--marino);
+  --color-kumo-brand-hover: var(--marino-oscuro);
+  --text-color-kumo-brand: var(--acento);
+  --color-kumo-focus: var(--acento);
+
+  /* Superficies y bordes sincronizados con globals.css (claro cálido / oscuro índigo) */
+  --color-kumo-canvas: var(--bg);
+  --color-kumo-base: var(--card);
+  --color-kumo-elevated: var(--card);
+  --color-kumo-overlay: var(--card);
+  --color-kumo-control: var(--card);
+  --color-kumo-recessed: var(--soft);
+  --color-kumo-tint: var(--soft);
+  --color-kumo-line: var(--line);
+  --color-kumo-hairline: var(--line);
+
+  /* Texto */
+  --text-color-kumo-default: var(--text);
+  --text-color-kumo-strong: var(--text);
+  --text-color-kumo-subtle: var(--muted);
+}
+
+/* Contexto de apilamiento para que portales de Kumo (Dialog, Toast, Tooltip, Combobox) queden siempre encima */
+.kumo-raiz {
+  isolation: isolate;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Evita que las reglas globales de etiquetas en globals.css (min-height/margin/sticky) alteren controles Kumo */
+.kumo-campo input,
+.kumo-campo button,
+[role="dialog"] input,
+[role="alertdialog"] input,
+[data-popup] input {
+  min-height: 0;
+}
+
+.kumo-tabla-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.kumo-tabla-wrap table {
+  min-width: 600px;
+}
+
+.kumo-tabla-wrap th {
+  position: static;
+  background: var(--soft);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.kumo-tabla-wrap td {
+  vertical-align: top;
+}
+
+.kumo-dialogo-titulo {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  margin: 0;
+  color: var(--text);
+}
+
+.kumo-dialogo-desc {
+  margin: 10px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.kumo-dialogo-pie {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+/* Alinea encabezados y controles Kumo dentro de tarjetas del panel */
+.kumo-acciones-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kumo-lista-acciones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kumo-lista-acciones > * {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.kumo-tabs-admin {
+  margin-top: 16px;
+}
+
+.kumo-panel-tab {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kumo-panel-tab > .card {
+  margin: 0;
+}
+
+.kumo-copiar {
+  font-size: 0.8125rem;
+}
+
+.kumo-error-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bad);
+  cursor: pointer;
+}
+
+.kumo-error-icono:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.boton-enlace {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  color: var(--acento);
+  font-weight: 600;
+}
+
+.boton-enlace:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.boton-enlace:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+

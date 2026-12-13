@@ -6,6 +6,15 @@
  * Las fuentes llegan como --font-serif y --font-sans desde next/font (layout.tsx).
  * Lo adaptable se resuelve con container queries sobre <main> y la cabecera, y tamaños con clamp().
  */
+/* Orden de capas CSS: garantiza que Kumo (utilities) venza a los estilos base de la app en /admin y /staff,
+ * sin que el preflight de Tailwind (base) pise los estilos propios ni afecte a las páginas públicas. */
+@layer properties, theme, base, app, utilities;
+
+/* ---------- Transiciones entre páginas (View Transitions) ---------- */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
+
+@layer app {
 :root {
   color-scheme: light dark;
 
@@ -74,10 +83,6 @@ body {
   display: flex;
   flex-direction: column;
 }
-
-/* ---------- Transiciones entre páginas (View Transitions) ---------- */
-@view-transition { navigation: auto; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
 
 /* ---------- Iconos SVG (Icono.tsx) ---------- */
 .icono { width: 1.1em; height: 1.1em; flex-shrink: 0; vertical-align: -0.18em; }
@@ -872,3 +877,4 @@ main.admin .stat .v { font-family: var(--serif); font-weight: 800; font-size: 1.
 .esqueleto.corta { width: 40%; }
 .esqueleto.media { width: 60%; margin: 10px auto; }
 .captcha { margin-top: 16px; display: flex; justify-content: center; }
+}

@@ -1,6 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Badge } from "@cloudflare/kumo/components/badge";
+import { Banner } from "@cloudflare/kumo/components/banner";
+import { Button } from "@cloudflare/kumo/components/button";
+import Icono from "../Icono";
+import { notificar } from "../Notificaciones";
+import { usarConfirmar } from "../kumo/DialogoConfirmar";
 
 type Terminal = { id: string; operating_mode?: string; pos_id?: number | string | null; store_id?: number | string | null };
 
@@ -13,6 +19,7 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
   const [manual, setManual] = useState(false);
+  const { confirmar, dialogo } = usarConfirmar();
 
   async function cargar() {
     setCargando(true); setError("");
@@ -38,10 +45,16 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
   }
 
   async function cambiarModo(id: string, modo: "PDV" | "STANDALONE") {
-    const aviso = modo === "PDV"
-      ? "El POS quedará conectado a esta app y no podrá cobrar por su cuenta hasta volverlo a modo normal. Después reinícialo. ¿Continuar?"
-      : "El POS volverá a cobrar por su cuenta (sin la app). Después reinícialo. ¿Continuar?";
-    if (!confirm(aviso)) return;
+    const ok = await confirmar({
+      titulo: modo === "PDV" ? "Conectar POS a la app (modo PDV)" : "Volver POS a modo normal",
+      descripcion:
+        modo === "PDV"
+          ? "El POS quedará conectado a esta app y no podrá cobrar por su cuenta hasta volverlo a modo normal."
+          : "El POS dejará de recibir cobros desde esta app y volverá a cobrar por su cuenta.",
+      aviso: "Después de confirmar, reinicia el terminal POS para que aplique el cambio.",
+      etiquetaConfirmar: modo === "PDV" ? "Conectar a la app" : "Volver a modo normal",
+    });
+    if (!ok) return;
     setCargando(true); setError("");
     try {
       const r = await fetch("/api/staff/pos/terminales", {
@@ -55,9 +68,11 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
             : d.error || "Error",
         );
       }
-      alert(modo === "PDV"
-        ? "Listo. Reinicia el POS y verifica en Más opciones > Configuraciones > Modo de vinculación que diga «Punto de Venta (PDV)»."
-        : "Listo. Reinicia el POS.");
+      notificar(
+        modo === "PDV"
+          ? "Listo. Reinicia el POS y verifica en Más opciones > Configuraciones > Modo de vinculación que diga «Punto de Venta (PDV)»."
+          : "Listo. Reinicia el POS para volver a modo normal.",
+      );
       await cargar();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error");
@@ -72,6 +87,7 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
 
   return (
     <div className="mt-12">
+      {dialogo}
       <label htmlFor="terminal">POS Point de esta caja</label>
       {!manual && terminales && terminales.length > 0 ? (
         <select id="terminal" value={valor} onChange={(e) => elegir(e.target.value)}>
@@ -87,27 +103,60 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
       )}
       {cargando && <p className="muted mt-8 mb-0">Consultando POS…</p>}
       {terminales && terminales.length === 0 && !error && (
-        <div className="aviso">No hay POS asociados a esta cuenta de Mercado Pago. Revisa que el Point esté vinculado a una caja en la app de Mercado Pago.</div>
+        <div className="mt-8">
+          <Banner
+            variant="alert"
+            size="sm"
+            icon={<Icono nombre="alerta" />}
+            description="No hay POS asociados a esta cuenta de Mercado Pago. Revisa que el Point esté vinculado a una caja en la app de Mercado Pago."
+          />
+        </div>
       )}
       {actual && !actual.pos_id && (
-        <div className="aviso">
-          Este POS <strong>no está asociado a una caja</strong> de Mercado Pago, y sin eso los cobros fallan en la máquina.
-          Crea una sucursal y una caja en Mercado Pago (Tu negocio &gt; Sucursales y cajas) y vuelve a vincular el POS a esa caja.
+        <div className="mt-8">
+          <Banner
+            variant="alert"
+            size="sm"
+            icon={<Icono nombre="alerta" />}
+            title="POS sin caja asociada"
+            description="Este POS no está asociado a una caja de Mercado Pago, y sin eso los cobros fallan en la máquina. Crea una sucursal y una caja en Mercado Pago (Tu negocio > Sucursales y cajas) y vuelve a vincular el POS."
+          />
         </div>
       )}
       {actual && actual.operating_mode !== "PDV" && (
-        <div className="aviso">
-          Este POS está en <strong>modo normal</strong>: no recibirá cobros de la app.{" "}
-          <button type="button" className="btn pequeno mt-8" onClick={() => cambiarModo(actual.id, "PDV")}>Conectar a la app (modo PDV)</button>
+        <div className="mt-8">
+          <Banner
+            variant="alert"
+            size="sm"
+            icon={<Icono nombre="alerta" />}
+            title="POS en modo normal"
+            description="No recibirá cobros de la app hasta conectarlo en modo PDV."
+            action={
+              <Banner.Action onClick={() => void cambiarModo(actual.id, "PDV")}>
+                Conectar a la app (PDV)
+              </Banner.Action>
+            }
+          />
         </div>
       )}
       {actual && actual.operating_mode === "PDV" && (
-        <p className="muted chico mt-8 mb-0">
-          Conectado{actual.pos_id ? ` · caja ${actual.pos_id}${actual.store_id ? ` · sucursal ${actual.store_id}` : ""}` : ""}.{" "}
-          <button type="button" className="btn sec mini" onClick={() => cambiarModo(actual.id, "STANDALONE")}>Volver a modo normal</button>
-        </p>
+        <div className="kumo-acciones-fila mt-8">
+          <Badge variant="success">Conectado (PDV)</Badge>
+          {actual.pos_id && (
+            <span className="muted chico">
+              {`Caja ${actual.pos_id}${actual.store_id ? ` · sucursal ${actual.store_id}` : ""}`}
+            </span>
+          )}
+          <Button type="button" variant="secondary" size="xs" onClick={() => void cambiarModo(actual.id, "STANDALONE")}>
+            Volver a modo normal
+          </Button>
+        </div>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && (
+        <div className="mt-8">
+          <Banner variant="error" size="sm" icon={<Icono nombre="xCirculo" />} description={error} />
+        </div>
+      )}
       {manual && !error && <p className="muted chico mt-8 mb-0">Ingresa el ID del terminal manualmente.</p>}
     </div>
   );

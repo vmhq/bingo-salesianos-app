@@ -1,18 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Badge } from "@cloudflare/kumo/components/badge";
+import { Banner } from "@cloudflare/kumo/components/banner";
 import { config } from "@/lib/config";
-import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
-import { formatearRut } from "@/lib/rut";
+import { db, estadisticas, NOMBRE_MEDIO } from "@/lib/db";
 import { rolActual } from "@/lib/sesion";
 import { captchaActivo, siteKeyCaptcha } from "@/lib/proteccion";
 import Icono, { type NombreIcono } from "../Icono";
 import Login from "../Login";
-import Notificaciones from "../Notificaciones";
 import BarraStaff from "../staff/BarraStaff";
-import AccionesAdmin from "./AccionesAdmin";
-import GestionAlumno from "./GestionAlumno";
-import PeriodoVentaAdmin from "./PeriodoVentaAdmin";
-import PrecioAdmin from "./PrecioAdmin";
+import SeccionesAdmin, { type FilaCompraAdmin } from "./SeccionesAdmin";
 import { formatearFecha, utcALocal, type EstadoVenta } from "@/lib/periodo-venta";
 import { ventaActual } from "@/lib/venta";
 import { precios } from "@/lib/precio";
@@ -20,8 +16,6 @@ import { precios } from "@/lib/precio";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Panel" };
-
-type FilaCompra = Compra & { alumnos: { rut: string; nombre: string; curso: string } | null };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; rut?: string }> }) {
   const rol = await rolActual();
@@ -43,7 +37,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     new Date(Date.now() - 3 * 24 * 3600_000).toISOString(),
   );
 
-
   const indicadores: { v: string; l: string; icono: NombreIcono; tono?: "warn" | "bad" }[] = [
     { v: String(s.alumnos), l: "Alumnos con entradas", icono: "persona" },
     { v: String(s.compras), l: "Pagos aprobados", icono: "checkCirculo" },
@@ -57,21 +50,27 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="ancho staff admin">
-      <Notificaciones />
       <BarraStaff rol={rol} seccion="panel" />
       <div className="admin-titulo">
         <h1>Panel</h1>
-        <span className={`estado-venta ${venta.estado === "abierta" ? "abierta" : "cerrada"}`}>
+        <Badge variant={venta.estado === "abierta" ? "success" : "warning"}>
           Venta online {venta.estado === "abierta" ? "abierta" : "cerrada"}
-        </span>
+        </Badge>
       </div>
       <p className="muted mt-0">{config.evento.nombre}</p>
 
       {process.env.NODE_ENV === "production" && !captchaActivo() && (
-        <div className="aviso aviso-fila" role="alert">
-          <Icono nombre="alerta" />
-          <span><strong>Cloudflare Turnstile no está activado.</strong> Configura <code>TURNSTILE_SITE_KEY</code> y{" "}
-          <code>TURNSTILE_SECRET_KEY</code> para proteger compras, reenvíos y el acceso del personal contra bots.</span>
+        <div className="mt-12">
+          <Banner
+            variant="alert"
+            icon={<Icono nombre="alerta" />}
+            title="Cloudflare Turnstile no está activado"
+            description={
+              <span>
+                Configura <code>TURNSTILE_SITE_KEY</code> y <code>TURNSTILE_SECRET_KEY</code> para proteger compras, reenvíos y el acceso del personal contra bots.
+              </span>
+            }
+          />
         </div>
       )}
 
@@ -104,105 +103,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         ))}
       </section>
 
-      <div className="staff-cols admin-cols">
-        <div className="staff-col">
-          <PrecioAdmin online={precio.online} presencial={precio.presencial} />
-
-          <PeriodoVentaAdmin
-            key={`${venta.periodo.inicio}|${venta.periodo.termino}`}
-            inicio={venta.periodo.inicio ? utcALocal(venta.periodo.inicio, zona) : ""}
-            termino={venta.periodo.termino ? utcALocal(venta.periodo.termino, zona) : ""}
-            zona={zona}
-            resumen={`Estado actual: ${textoVenta[venta.estado]}.`}
-          />
-
-          <AccionesAdmin />
-        </div>
-
-        <div className="staff-col ancha">
-          {retenidas && retenidas.length > 0 && (
-            <div className="card">
-              <h2><Icono nombre="candado" />QR retenidos por revisar</h2>
-              <p className="muted chico">
-                Pagos con un correo que no está autorizado para ese RUT. Abre cada uno para autorizarlo o reembolsarlo en Mercado Pago.
-              </p>
-              <ul className="lista">
-                {(retenidas as FilaCompra[]).map((c) => c.alumnos && (
-                  <li key={c.id}>
-                    <Link href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>
-                      {c.alumnos.nombre} ({formatearRut(c.alumnos.rut)})
-                    </Link>{" "}
-                    · pagó {c.comprador_nombre} &lt;{c.comprador_email}&gt; · {c.cantidad} entrada(s)
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <GestionAlumno key={rutFicha} rutInicial={rutFicha} />
-
-          {eventos && eventos.length > 0 && (
-            <div className="card">
-              <h2><Icono nombre="alerta" />Alertas de pagos</h2>
-              <div className="tabla">
-                <table>
-                  <thead><tr><th scope="col">Fecha</th><th scope="col">Origen</th><th scope="col">Pago MP</th><th scope="col">Resultado</th></tr></thead>
-                  <tbody>
-                    {eventos.map((e) => (
-                      <tr key={e.id}>
-                        <td>{new Date(e.recibido_at).toLocaleString("es-CL", { timeZone: "America/Santiago" })}</td>
-                        <td>{e.origen}</td><td>{e.payment_id}</td><td>{e.resultado}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          <div className="card">
-            <h2><Icono nombre="recibo" />Compras recientes</h2>
-            <form className="en-linea buscador" role="search">
-              <input name="q" defaultValue={q} placeholder="Buscar por RUT o correo" aria-label="Buscar por RUT o correo" />
-              <button className="btn pequeno ajustado mt-0"><Icono nombre="buscar" />Buscar</button>
-            </form>
-            <div className="tabla mt-12">
-              <table>
-                <thead>
-                  <tr><th scope="col">Fecha</th><th scope="col">Alumno</th><th scope="col">Comprador</th><th scope="col">Cant.</th><th scope="col">Monto</th><th scope="col">Medio / tipo</th><th scope="col">Cajero</th><th scope="col">Estado</th><th scope="col">Correo</th></tr>
-                </thead>
-                <tbody>
-                  {((compras || []) as FilaCompra[]).map((c) => (
-                    <tr key={c.id}>
-                      <td>{new Date(c.created_at).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" })}</td>
-                      <td>{c.alumnos ? <>{c.alumnos.nombre}<br /><span className="muted">{formatearRut(c.alumnos.rut)} · {c.alumnos.curso}</span></> : <span className="muted">Sin alumno</span>}</td>
-                      <td>{c.comprador_nombre}<br /><span className="muted">{c.comprador_email}</span></td>
-                      <td>{c.cantidad}</td>
-                      <td>${c.monto.toLocaleString("es-CL")}</td>
-                      <td><div className="pila"><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></div></td>
-                      <td><Cajero registradoPor={c.registrado_por} /></td>
-                      <td><div className="pila"><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}><Icono nombre="candado" />QR retenido</Link>}{c.mp_payment_id && <span className="muted">MP {c.mp_payment_id}</span>}</div></td>
-                      <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at
-                        ? <span className="texto-ok"><Icono nombre="checkCirculo" etiqueta="Enviado" /></span>
-                        : <span className="texto-bad" title={c.email_error || ""}><Icono nombre="xCirculo" etiqueta="Sin enviar" /></span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
+      <SeccionesAdmin
+        q={q}
+        rutFicha={rutFicha}
+        compras={(compras || []) as FilaCompraAdmin[]}
+        retenidas={(retenidas || []) as FilaCompraAdmin[]}
+        eventos={eventos || []}
+        precio={precio}
+        periodoInicioLocal={venta.periodo.inicio ? utcALocal(venta.periodo.inicio, zona) : ""}
+        periodoTerminoLocal={venta.periodo.termino ? utcALocal(venta.periodo.termino, zona) : ""}
+        periodoClave={`${venta.periodo.inicio}|${venta.periodo.termino}`}
+        zona={zona}
+        resumenVenta={`Estado actual: ${textoVenta[venta.estado]}.`}
+      />
     </main>
   );
-}
-
-/** registrado_por = "rol" o "rol:puesto" (el puesto/persona es opcional). Las compras online no lo tienen. */
-function Cajero({ registradoPor }: { registradoPor: string | null }) {
-  if (!registradoPor) return <span className="muted">—</span>;
-  const [rol, ...resto] = registradoPor.split(":");
-  const puesto = resto.join(":").trim();
-  return puesto
-    ? <div className="pila"><span>{puesto}</span><span className="muted">{rol}</span></div>
-    : <span className="muted">{rol}</span>;
 }

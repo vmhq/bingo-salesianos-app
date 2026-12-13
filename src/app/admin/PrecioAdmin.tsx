@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { Badge } from "@cloudflare/kumo/components/badge";
+import { Banner } from "@cloudflare/kumo/components/banner";
+import { Button } from "@cloudflare/kumo/components/button";
 import { MONTO_MINIMO_POINT } from "@/lib/limites-point";
 import Icono, { type NombreIcono } from "../Icono";
 import { notificar } from "../Notificaciones";
+import { usarConfirmar } from "../kumo/DialogoConfirmar";
 
 type Tipo = "online" | "presencial";
 
@@ -16,6 +20,7 @@ function CampoPrecio({ tipo, inicial }: { tipo: Tipo; inicial: number }) {
   const [valor, setValor] = useState(String(inicial));
   const [actual, setActual] = useState(inicial);
   const [guardando, setGuardando] = useState(false);
+  const { confirmar, dialogo } = usarConfirmar();
 
   const nuevo = Number(valor.replace(/\D/g, ""));
   const cambio = nuevo > 0 && nuevo !== actual;
@@ -23,7 +28,13 @@ function CampoPrecio({ tipo, inicial }: { tipo: Tipo; inicial: number }) {
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
     if (!cambio) return;
-    if (!confirm(`¿Cambiar el precio ${tipo} de $${actual.toLocaleString("es-CL")} a $${nuevo.toLocaleString("es-CL")}?`)) return;
+    const ok = await confirmar({
+      titulo: `Cambiar precio ${tipo}`,
+      descripcion: `El valor de la entrada ${tipo} pasará de $${actual.toLocaleString("es-CL")} a $${nuevo.toLocaleString("es-CL")}.`,
+      aviso: "Aplica solo a las compras nuevas. Los pagos ya iniciados conservan su monto anterior.",
+      etiquetaConfirmar: "Guardar precio",
+    });
+    if (!ok) return;
     setGuardando(true);
     try {
       const r = await fetch("/api/admin/precio", {
@@ -42,16 +53,28 @@ function CampoPrecio({ tipo, inicial }: { tipo: Tipo; inicial: number }) {
 
   return (
     <form className="campo-precio" onSubmit={guardar}>
-      <label htmlFor={`precio-${tipo}`} className="con-icono mt-0"><Icono nombre={INFO[tipo].icono} />{INFO[tipo].titulo} <span className="muted texto-normal-peso">· actual ${actual.toLocaleString("es-CL")}</span></label>
+      {dialogo}
+      <label htmlFor={`precio-${tipo}`} className="con-icono mt-0">
+        <Icono nombre={INFO[tipo].icono} />
+        {INFO[tipo].titulo}
+        <Badge variant="secondary">Actual ${actual.toLocaleString("es-CL")}</Badge>
+      </label>
       <p className="muted chico mt-0 mb-8">{INFO[tipo].detalle}</p>
       <div className="en-linea">
         <input id={`precio-${tipo}`} inputMode="numeric" value={valor} onChange={(e) => setValor(e.target.value)} />
-        <button className="btn pequeno ajustado mt-0" disabled={!cambio || guardando} aria-busy={guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
+        <Button type="submit" variant="primary" size="lg" disabled={!cambio || guardando} loading={guardando}>
+          {guardando ? "Guardando…" : "Guardar"}
+        </Button>
       </div>
       {tipo === "presencial" && actual < MONTO_MINIMO_POINT && (
-        <p className="muted chico mt-8 mb-0">
-          <Icono nombre="alerta" /> El POS Point no cobra menos de ${MONTO_MINIMO_POINT.toLocaleString("es-CL")}: con este precio, 1 entrada sola solo se puede pagar en efectivo.
-        </p>
+        <div className="mt-8">
+          <Banner
+            variant="alert"
+            size="sm"
+            icon={<Icono nombre="alerta" />}
+            description={`El POS Point no cobra menos de $${MONTO_MINIMO_POINT.toLocaleString("es-CL")}: con este precio, 1 entrada sola solo se puede pagar en efectivo.`}
+          />
+        </div>
       )}
     </form>
   );
