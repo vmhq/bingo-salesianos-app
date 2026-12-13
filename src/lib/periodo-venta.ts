@@ -48,8 +48,12 @@ export function localAUtc(local: string, zona: string): string | null {
   const base = Date.UTC(anio, mes - 1, dia, hora, minuto);
   const f = new Date(base);
   if (f.getUTCMonth() !== mes - 1 || f.getUTCDate() !== dia || hora > 23 || minuto > 59) return null;
-  const primero = base - desfaseMs(base, zona);
-  return new Date(base - desfaseMs(primero, zona)).toISOString();
+  // Probar los desfases a ambos lados del cambio. Si se salta la medianoche,
+  // avanzar por el hueco (00:00 → 01:00), sin retroceder a las 23:00 de ayer.
+  const antes = base - desfaseMs(base - 86_400_000, zona);
+  const despues = base - desfaseMs(base + 86_400_000, zona);
+  const valido = [antes, despues].find((ms) => ms + desfaseMs(ms, zona) === base);
+  return new Date(valido ?? Math.max(antes, despues)).toISOString();
 }
 
 /** ISO en UTC -> "2026-11-10T09:00" en la zona, para rellenar el formulario de /admin. */

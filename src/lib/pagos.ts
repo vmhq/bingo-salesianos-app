@@ -29,7 +29,7 @@ export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
       tipo: compra.tipo_entrada,
       idempotencia: `entrada-${compra.id}`,
     });
-    await db().marcarCorreoEnviado(compra.id);
+    await db().marcarCorreoEnviado(compra.id, alumno.qr_token);
     return true;
   } catch (e) {
     if (e instanceof EnvioEnCurso) return false; // otro proceso lo está enviando: no es un error
@@ -44,8 +44,8 @@ export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
  * Registra un reembolso y deja sin efecto el QR entregado (idempotente, ver registrar_reembolso).
  * Como el QR es uno por alumno, si al RUT le quedan entradas se envía el nuevo a sus correos autorizados.
  */
-export async function aplicarReembolso(paymentId: string, mpStatus: string): Promise<string> {
-  const fila = await db().registrarReembolso(paymentId, mpStatus, randomBytes(16).toString("hex"));
+export async function aplicarReembolso(paymentId: string, mpStatus: string, compraPointId?: string): Promise<string> {
+  const fila = await db().registrarReembolso(paymentId, mpStatus, randomBytes(16).toString("hex"), compraPointId);
   if (fila.qr_cambiado && fila.alumno_afectado) {
     try {
       const alumno = await resumenPorId(fila.alumno_afectado);
@@ -94,9 +94,9 @@ export async function procesarPago(pago: PagoMP, origen: string): Promise<string
   }
 
   if (pago.status === "refunded" || pago.status === "charged_back") {
-    const resultado = await aplicarReembolso(paymentId, pago.status);
+    const resultado = await aplicarReembolso(paymentId, pago.status, compra.es_point ? compra.id : undefined);
     await registrarEvento(origen, paymentId, resultado === "reembolsado" ? "reembolsado" : `reembolso_${resultado}`, { compra: compra.id });
-    return "reembolsado";
+    return resultado;
   }
 
   if ((pago.status === "rejected" || pago.status === "cancelled") && compra.estado === "pendiente") {
@@ -150,9 +150,8 @@ export async function conciliarTodo(
   let revisadas = 0;
   const point = await import("./point");
   for (const c of pendientes || []) {
-    // Las expiradas de Checkout Pro se revisan igual, por si MP aprobó el pago tarde y el
-    // webhook no llegó. Las órdenes POS expiradas ya son definitivas: no se consultan.
-    if (c.estado === "expirado" && c.mp_order_id) continue;
+    // Las órdenes POS expiradas ya se excluyeron antes del LIMIT. Sin ID de
+    // orden (respuesta perdida), buscar el pago por referencia, sin crear otro cobro.
     if (c.mp_order_id) {
       try {
         await point.procesarOrden(await point.obtenerOrden(c.mp_order_id), "conciliacion");
@@ -217,7 +216,7 @@ export async function enviarQrAutorizados(alumnoId: string, motivo = "qr-nuevo")
         cantidadCompra: compra?.cantidad ?? 0,
         tipo: compra?.tipo_entrada,
         actualizado: true,
-        idempotencia: `${motivo}-${alumnoId}-${email}-${alumno.qr_token}`,
+        idempotencia: `${motivo}-${alumnoId}-${email}`,
       });
       enviados++;
     } catch (e) {

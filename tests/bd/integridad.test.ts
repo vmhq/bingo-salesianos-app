@@ -1,7 +1,7 @@
 // Integridad del esquema SQLite, migraciones, estadísticas por día, búsqueda segura y respaldo.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { aplicarMigraciones, VERSION_ESQUEMA } from "../../src/bd/esquema.ts";
+import { aplicarMigraciones, MIGRACIONES, VERSION_ESQUEMA } from "../../src/bd/esquema.ts";
 import { rangoDiaUtc } from "../../src/lib/periodo-venta.ts";
 import { compraPagada, crearBase, randomUUID, rutNuevo, type BasePrueba } from "./base.ts";
 
@@ -121,4 +121,33 @@ test("exportarRespaldo devuelve versión y todas las tablas", () => {
   assert.ok(Array.isArray(respaldo.alumnos));
   assert.ok(Array.isArray(respaldo.compras));
   assert.ok(respaldo.configuracion.length >= 3);
+});
+
+test("migrar una base v1 distingue el POS manual de Point y conserva los ingresos", () => {
+  const local = crearBase((sql) => {
+    for (const sentencia of MIGRACIONES[0].sentencias) sql.exec(sentencia);
+    sql.exec("CREATE TABLE _migraciones (version INTEGER PRIMARY KEY, nombre TEXT, aplicada_at TEXT)");
+    sql.exec("INSERT INTO _migraciones VALUES (1, 'esquema_inicial', '2026-01-01')");
+    for (const [id, orden] of [["manual", null], ["point", "orden1"]] as const) {
+      sql.exec(
+        `INSERT INTO compras (id, tipo_entrada, cantidad, precio_unitario, monto, comprador_nombre,
+          estado, medio_pago, mp_order_id, created_at, updated_at)
+         VALUES (?, 'ingreso', 1, 15000, 15000, 'Venta', 'pagado', 'pos', ?, '2026-01-01', '2026-01-01')`,
+        id, orden,
+      );
+    }
+    sql.exec("INSERT INTO ingresos (compra_id, cantidad, created_at) VALUES ('manual', 1, '2026-01-01')");
+  });
+  try {
+    aplicarMigraciones(local.sql);
+    assert.equal(local.motor.obtenerCompra("manual")?.es_point, false);
+    assert.equal(local.motor.obtenerCompra("manual")?.entregar_al_pagar, true);
+    assert.equal(local.motor.obtenerCompra("point")?.es_point, true);
+    assert.equal(local.motor.obtenerCompra("point")?.entregar_al_pagar, false);
+    const totales = local.motor.estadisticas(30, "2000", "2100");
+    assert.equal(totales.recaudado, 30000);
+    assert.equal(totales.ingresados, 1);
+  } finally {
+    local.cerrar();
+  }
 });

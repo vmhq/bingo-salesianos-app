@@ -159,6 +159,45 @@ export const MIGRACIONES: Migracion[] = [
       FROM alumnos a`,
     ],
   },
+  {
+    version: 2,
+    nombre: "reintentos_y_saldo_de_puerta",
+    sentencias: [
+      `CREATE TABLE operaciones_puerta (
+        id TEXT PRIMARY KEY,
+        alumno_id TEXT NOT NULL REFERENCES alumnos(id),
+        cartones INTEGER NOT NULL,
+        personas INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      // Distinguir una orden Point aún sin respuesta de un comprobante POS manual.
+      `ALTER TABLE compras ADD COLUMN es_point INTEGER NOT NULL DEFAULT 0 CHECK (es_point IN (0, 1))`,
+      `UPDATE compras SET es_point = 1 WHERE medio_pago = 'pos'
+        AND (mp_order_id IS NOT NULL OR mp_payment_id IS NOT NULL OR estado <> 'pagado')`,
+      `UPDATE compras SET entregar_al_pagar = 1 WHERE es_point = 0 AND tipo_entrada = 'ingreso'
+        AND EXISTS (SELECT 1 FROM ingresos i WHERE i.compra_id = compras.id)`,
+      // Conservar los ingresos físicos en caja. Solo descontar del QR los asociados a
+      // compras utilizables y los registrados directamente en la puerta.
+      "DROP VIEW resumen_alumnos",
+      `CREATE VIEW IF NOT EXISTS resumen_alumnos AS
+      SELECT a.id, a.rut, a.nombre, a.curso, a.qr_token, a.created_at,
+             COALESCE((SELECT SUM(c.cantidad) FROM compras c
+                        WHERE c.alumno_id = a.id AND c.estado = 'pagado'
+                          AND c.tipo_entrada = 'carton' AND c.qr_retenido = 0), 0) AS pagadas,
+             COALESCE((SELECT SUM(e.cantidad) FROM entregas e
+                        WHERE e.alumno_id = a.id), 0) AS entregadas,
+             REPLACE((SELECT group_concat(DISTINCT c.comprador_email) FROM compras c
+                       WHERE c.alumno_id = a.id AND c.estado = 'pagado' AND c.qr_retenido = 0), ',', ', ') AS emails,
+             COALESCE((SELECT SUM(i.cantidad) FROM ingresos i
+                        LEFT JOIN compras pago ON pago.id = i.compra_id
+                        WHERE i.alumno_id = a.id AND (i.compra_id IS NULL
+                          OR (pago.estado = 'pagado' AND pago.qr_retenido = 0))), 0) AS ingresados,
+             COALESCE((SELECT SUM(c.cantidad) FROM compras c
+                        WHERE c.alumno_id = a.id AND c.estado = 'pagado'
+                          AND c.tipo_entrada = 'ingreso' AND c.qr_retenido = 0), 0) AS presenciales
+      FROM alumnos a`,
+    ],
+  },
 ];
 
 export const VERSION_ESQUEMA = MIGRACIONES[MIGRACIONES.length - 1].version;

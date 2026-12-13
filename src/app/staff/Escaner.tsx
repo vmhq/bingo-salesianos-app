@@ -86,6 +86,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
   const destellar = useCallback((clase: Clase) => setDestello((d) => ({ n: (d?.n ?? 0) + 1, clase })), []);
   const lector = useRef<import("html5-qrcode").Html5Qrcode | null>(null);
   const ocupado = useRef(false);
+  const operacion = useRef<string | null>(null);
   const desmontado = useRef(false);
 
   useEffect(() => setPuesto(leer("bingo_puesto")), []);
@@ -107,6 +108,8 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
   const consultar = useCallback(async (body: { codigo?: string; rut?: string }) => {
     if (ocupado.current) return;
     ocupado.current = true;
+    operacion.current = null;
+    setRes(null);
     setCargando(true); setError(""); setExito("");
     try {
       lector.current?.pause(true);
@@ -176,14 +179,16 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
   async function registrar() {
     if (!res?.alumno || cartones + personas === 0) return;
     setCargando(true); setError("");
+    operacion.current ??= crypto.randomUUID();
     try {
       const r = await fetch("/api/staff/entregar", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ alumnoId: res.alumno.id, cartones, personas, puesto }),
+        body: JSON.stringify({ operacionId: operacion.current, alumnoId: res.alumno.id, cartones, personas, puesto }),
       });
       if (r.status === 401) { window.location.reload(); return; }
       const data = await r.json().catch(() => null);
       if (!r.ok || !data) throw new Error(data?.error || `Error del servidor (${r.status}). Reintenta.`);
+      operacion.current = null;
       const partes = [];
       if (cartones > 0) partes.push(`${cartones} cartón(es) entregado(s)`);
       if (personas > 0) partes.push(`${personas} persona(s) ingresada(s)`);
@@ -192,7 +197,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       notificar(resumen);
       const a = res.alumno;
       const nuevo: Alumno = {
-        ...a,
+        ...a, pagadas: data.pagadas, presenciales: data.presenciales, personas: data.pagadas * 2 + data.presenciales,
         entregadas: data.entregadas, pendientes: data.pagadas - data.entregadas,
         ingresados: data.ingresados, personasPendientes: data.pagadas * 2 + (data.presenciales ?? 0) - data.ingresados,
       };
@@ -258,7 +263,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
             />
           )}
 
-          <form className="card buscar-rut" onSubmit={(e) => { e.preventDefault(); if (rut) { ocupado.current = false; consultar({ rut }); } }}>
+          <form className="card buscar-rut" onSubmit={(e) => { e.preventDefault(); if (rut && !cargando) { ocupado.current = false; consultar({ rut }); } }}>
             <h2>Buscar por RUT del alumno</h2>
             <div className="en-linea">
               <CampoRut value={rut} onChange={setRut} etiqueta="RUT del alumno" />
@@ -359,7 +364,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
                   </div>
                 )}
                 {exito && <div className="exito"><Icono nombre="checkCirculo" />{exito}</div>}
-                <button className="btn sec" onClick={siguiente}>Siguiente persona<Icono nombre="flecha" /></button>
+                <button className="btn sec" onClick={siguiente} disabled={cargando}>Siguiente persona<Icono nombre="flecha" /></button>
               </div>
             </section>
           )}

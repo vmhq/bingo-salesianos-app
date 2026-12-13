@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@cloudflare/kumo/components/badge";
 import { Banner } from "@cloudflare/kumo/components/banner";
 import { Button } from "@cloudflare/kumo/components/button";
 import { Tabs } from "@cloudflare/kumo/components/tabs";
 import { formatearRut, normalizarRut } from "@/lib/rut";
+import { esFallido, usarCobroPoint, type ResultadoVenta } from "./usarCobroPoint";
 import TerminalPoint from "./TerminalPoint";
 import { esCursoValido } from "@/lib/cursos";
 import CampoRut from "../CampoRut";
@@ -22,14 +23,6 @@ import { errorMontoPoint, MAX_CANTIDAD_COMPRA } from "@/lib/limites-point";
  */
 type Medio = "point" | "efectivo" | "pos";
 
-type Resultado = {
-  duplicado?: boolean; monto: number; cantidad: number; ingresar: boolean; medio: Medio;
-  correo: "enviado" | "sin_correo" | "error" | "ya_registrada" | "retenido";
-  alumno: { nombre: string; curso: string; rut: string } | null;
-};
-
-type Cobro = { compraId: string; monto: number; estado: string; aviso?: string; sondeoDetenido?: boolean };
-
 const NOMBRE: Record<Medio, string> = { point: "POS Point", efectivo: "Efectivo", pos: "POS (manual)" };
 
 function leer(k: string) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
@@ -38,7 +31,7 @@ function guardar(k: string, v: string) { try { localStorage.setItem(k, v); } cat
 export default function VentaPresencial({ precio }: { precio: number }) {
   const router = useRouter();
   const { confirmar, dialogo } = usarConfirmar();
-  const [id, setId] = useState(() => crypto.randomUUID());
+  const [id, setId] = useState<string>(() => crypto.randomUUID());
   const [medio, setMedio] = useState<Medio>("point");
   const [terminal, setTerminal] = useState("");
   const [cantidad, setCantidad] = useState(1);
@@ -53,12 +46,18 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   const [puesto, setPuesto] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [res, setRes] = useState<Resultado | null>(null);
-  const [cobro, setCobro] = useState<Cobro | null>(null);
-  const sondeo = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [res, setRes] = useState<ResultadoVenta | null>(null);
+  const point = usarCobroPoint((resultado) => {
+    setRes(resultado);
+    notificar(`Cobro POS aprobado: $${resultado.monto.toLocaleString("es-CL")}`);
+    router.refresh();
+  }, (intento, mensaje) => {
+    setId(intento);
+    setError(mensaje);
+  });
+  const { cobro } = point;
 
   useEffect(() => setPuesto(leer("bingo_puesto")), []);
-  useEffect(() => () => { if (sondeo.current) clearInterval(sondeo.current); }, []);
 
   const total = cantidad * precio;
   const errorPoint = medio === "point" ? errorMontoPoint(total) : null;
@@ -95,29 +94,18 @@ export default function VentaPresencial({ precio }: { precio: number }) {
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (enviando || point.ocupado) return;
     setError("");
-    if (conAlumno && rut && !normalizarRut(rut)) { setError("El RUT del alumno no es válido (o desmarca “Asociar a un alumno”)."); return; }
+    if (!ingresar && (!conAlumno || !rut)) {
+      setError("Para registrar el ingreso más tarde se necesita el RUT del alumno.");
+      return;
+    }
+    if (conAlumno && rut && !normalizarRut(rut)) { setError("El RUT del alumno no es válido."); return; }
     if (medio === "point" && !terminal) { setError("Elige el POS Point de esta caja."); return; }
     if (errorPoint) { setError(errorPoint); return; }
 
     if (medio === "point") {
-      setEnviando(true);
-      try {
-        const r = await fetch("/api/staff/pos/cobrar", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...datosBase(), terminalId: terminal }),
-        });
-        if (r.status === 401) { window.location.reload(); return; }
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error || "Error");
-        setCobro({ compraId: d.compraId, monto: d.monto ?? total, estado: "esperando" });
-        iniciarSondeo(d.compraId);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Error inesperado");
-        setId(crypto.randomUUID());
-      } finally {
-        setEnviando(false);
-      }
+      await point.cobrar(id, total, cantidad, { ...datosBase(), terminalId: terminal });
       return;
     }
 
@@ -137,8 +125,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       if (r.status === 401) { window.location.reload(); return; }
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
-      setRes({ ...d, medio, cantidad, ingresar });
-      notificar(`Venta registrada: $${total.toLocaleString("es-CL")} (${NOMBRE[medio]})`);
+      setRes(d);
+      notificar(`${d.duplicado ? "Venta ya registrada" : "Venta registrada"}: $${d.monto.toLocaleString("es-CL")} (${NOMBRE[medio]})`);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error inesperado. Revisa la conexión y reintenta (no se duplicará).");
@@ -147,95 +135,16 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     }
   }
 
-  function detenerSondeo() {
-    if (sondeo.current) {
-      clearInterval(sondeo.current);
-      sondeo.current = null;
-    }
-  }
-
-  async function consultarEstado(compraId: string): Promise<boolean> {
-    try {
-      const r = await fetch(`/api/staff/pos/estado?compra=${encodeURIComponent(compraId)}`);
-      if (r.status === 401) {
-        detenerSondeo();
-        window.location.reload();
-        return true;
-      }
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.estado) {
-        setCobro((c) => c && { ...c, aviso: d.error || "No se pudo consultar el estado, reintentando…" });
-        return false;
-      }
-      if (d.estado === "pagado") {
-        detenerSondeo();
-        setCobro(null);
-        setRes({ ...d, medio: "point" });
-        notificar(`Cobro POS aprobado: $${(d.monto ?? total).toLocaleString("es-CL")}`);
-        router.refresh();
-        return true;
-      }
-      const terminado = ["rechazado", "cancelado", "expirado", "error_monto"].includes(d.estado);
-      if (terminado) detenerSondeo();
-      setCobro((c) => c && { ...c, estado: d.estado, aviso: d.aviso, sondeoDetenido: false });
-      return terminado;
-    } catch {
-      setCobro((c) => c && { ...c, aviso: "Sin conexión, reintentando…" });
-      return false;
-    }
-  }
-
-  function iniciarSondeo(compraId: string) {
-    detenerSondeo();
-    const t0 = Date.now();
-    sondeo.current = setInterval(async () => {
-      const terminado = await consultarEstado(compraId);
-      if (!terminado && Date.now() - t0 > 6 * 60_000) {
-        detenerSondeo();
-        setCobro((c) => c && {
-          ...c,
-          sondeoDetenido: true,
-          aviso: "Pasaron 6 minutos sin confirmación automática. Revisa el POS o consulta el estado manualmente.",
-        });
-      }
-    }, 3000);
-  }
-
-  async function consultarAhora() {
-    if (!cobro) return;
-    setCobro((c) => c && { ...c, aviso: "Consultando estado…", sondeoDetenido: false });
-    const terminado = await consultarEstado(cobro.compraId);
-    if (!terminado) iniciarSondeo(cobro.compraId);
-  }
-
-  async function cancelarCobro() {
-    if (!cobro) return;
-    try {
-      const r = await fetch("/api/staff/pos/cancelar", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ compra: cobro.compraId }),
-      });
-      if (r.status === 401) { detenerSondeo(); window.location.reload(); return; }
-      const d = await r.json().catch(() => ({}));
-      if (d.estado === "pagado") { await consultarEstado(cobro.compraId); return; }
-      if (!r.ok) { setCobro((c) => c && { ...c, aviso: d.error || "No se pudo cancelar. Cancélalo en el POS." }); return; }
-      const estado = d.estado || "cancelado";
-      if (["rechazado", "cancelado", "expirado", "error_monto"].includes(estado)) detenerSondeo();
-      setCobro((c) => c && { ...c, estado, aviso: undefined, sondeoDetenido: false });
-    } catch {
-      setCobro((c) => c && { ...c, aviso: "No se pudo cancelar. Cancélalo en el POS." });
-    }
-  }
-
   function reintentar() {
-    detenerSondeo();
-    setCobro(null); setError(""); setId(crypto.randomUUID());
+    point.cerrar();
+    setError(""); setId(crypto.randomUUID());
   }
 
   function nuevaVenta() {
-    detenerSondeo();
+    point.cerrar();
     setId(crypto.randomUUID());
     setRut(""); setNombre(""); setCurso(""); setEmail(""); setReferencia(""); setInfoRut("");
-    setCantidad(1); setIngresar(true); setConAlumno(false); setRes(null); setCobro(null); setError("");
+    setCantidad(1); setIngresar(true); setConAlumno(false); setRes(null); setError("");
   }
 
   if (res) {
@@ -287,9 +196,10 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   }
 
   if (cobro) {
-    const fallido = ["rechazado", "cancelado", "expirado", "error_monto"].includes(cobro.estado);
+    const fallido = esFallido(cobro.estado);
     return (
       <div className="card staff-col venta-form" aria-live="polite">
+        {dialogo}
         <div className={`resultado ${fallido ? "bad" : "warn"}`}>
           {!fallido ? (
             <>
@@ -300,7 +210,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
                   : cobro.estado === "cancelacion_solicitada" ? "Cancelación solicitada, esperando al POS…"
                   : "Enviando cobro al POS…"}
               </div>
-              <div className="mt-8">{cantidad} entrada(s) presencial(es){conAlumno && nombre ? ` · ${nombre}` : ""}</div>
+              <div className="mt-8">{cobro.cantidad} entrada(s) presencial(es){conAlumno && nombre ? ` · ${nombre}` : ""}</div>
               {cobro.estado === "esperando" && (
                 <p className="mt-8 mb-0">Si el cobro no aparece en el POS, presiona <strong>Actualizar</strong> o el <strong>botón verde</strong> del terminal.</p>
               )}
@@ -331,15 +241,31 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         </div>
         {fallido ? (
           <>
-            <button className="btn" onClick={reintentar}><Icono nombre="actualizar" />Reintentar (mismos datos)</button>
+            {cobro.estado !== "error_monto" && cobro.compraId === id && (
+              <button className="btn" onClick={reintentar}><Icono nombre="actualizar" />Reintentar (mismos datos)</button>
+            )}
             <button className="btn sec" onClick={nuevaVenta}>Nueva venta</button>
           </>
         ) : (
           <>
             {cobro.sondeoDetenido && (
-              <button className="btn" onClick={consultarAhora}><Icono nombre="actualizar" />Consultar estado ahora</button>
+              <button className="btn" onClick={point.consultarAhora} disabled={point.ocupado}><Icono nombre="actualizar" />Consultar estado ahora</button>
             )}
-            <button className="btn sec" onClick={cancelarCobro} disabled={cobro.estado === "cancelacion_solicitada"}>Cancelar cobro</button>
+            {cobro.sinOrden && !cobro.sondeoDetenido ? (
+              <button className="btn sec" onClick={point.recuperar} disabled={point.ocupado}>Recuperar el mismo cobro</button>
+            ) : (
+              !cobro.sinOrden && <button className="btn sec" onClick={point.cancelar} disabled={point.ocupado || cobro.estado === "cancelacion_solicitada"}>Cancelar cobro</button>
+            )}
+            {cobro.sondeoDetenido && (
+              <button className="btn sec" disabled={point.ocupado} onClick={async () => {
+                if (await confirmar({
+                  titulo: "Cerrar cobro sin confirmación",
+                  descripcion: "¿Verificaste el resultado en Mercado Pago y en el terminal?",
+                  aviso: "Cerrar esta pantalla no cancela el cobro. Si ya se pagó, no lo vuelvas a cobrar.",
+                  etiquetaConfirmar: "Ya verifiqué el resultado",
+                })) nuevaVenta();
+              }}>Cerrar tras verificar en el POS</button>
+            )}
           </>
         )}
       </div>
@@ -347,7 +273,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   }
 
   return (
-    <form className="card staff-col venta-form" onSubmit={enviar}>
+    <form className="card staff-col venta-form" onSubmit={enviar} inert={enviando || point.ocupado}>
       {dialogo}
       <p className="muted mt-0">
         Solo ingreso, <strong className="texto-normal">sin cartón</strong> · 1 persona por entrada ·{" "}
@@ -386,18 +312,21 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       </div>
 
       <label className="casilla">
-        <input type="checkbox" checked={ingresar} onChange={(e) => setIngresar(e.target.checked)} />
+        <input type="checkbox" checked={ingresar} onChange={(e) => {
+          setIngresar(e.target.checked);
+          if (!e.target.checked) setConAlumno(true);
+        }} />
         Marcar el ingreso {medio === "point" ? "apenas se apruebe el pago" : "ahora"}
       </label>
 
       <label className="casilla">
-        <input type="checkbox" checked={conAlumno} onChange={(e) => setConAlumno(e.target.checked)} />
-        Asociar a un alumno (opcional)
+        <input type="checkbox" checked={conAlumno} disabled={!ingresar} onChange={(e) => setConAlumno(e.target.checked)} />
+        Asociar a un alumno {ingresar ? "(opcional)" : "(obligatorio para ingresar después)"}
       </label>
       {conAlumno && (
         <div className="subgrupo">
           <label htmlFor="vp-rut" className="mt-0">RUT del alumno</label>
-          <CampoRut id="vp-rut" value={rut} onChange={setRut} onBlur={buscarRut} invalido={infoRut === "RUT no válido"} />
+          <CampoRut id="vp-rut" required={!ingresar} value={rut} onChange={setRut} onBlur={buscarRut} invalido={infoRut === "RUT no válido"} />
           {infoRut && (
             <div className="mt-8">
               <Badge variant={infoRut === "RUT no válido" ? "error" : "info"}>{infoRut}</Badge>
@@ -444,8 +373,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
           <Banner variant="error" size="sm" icon={<Icono nombre="xCirculo" />} description={error} />
         </div>
       )}
-      <button className="btn ok grande" type="submit" disabled={enviando || !!errorPoint} aria-busy={enviando}>
-        {enviando
+      <button className="btn ok grande" type="submit" disabled={enviando || point.ocupado || !!errorPoint} aria-busy={enviando || point.ocupado}>
+        {enviando || point.ocupado
           ? "Enviando…"
           : medio === "point" ? <><Icono nombre="tarjeta" />Cobrar en POS</> : medio === "pos" ? "Registrar pago POS (manual)" : "Registrar pago en efectivo"}
       </button>

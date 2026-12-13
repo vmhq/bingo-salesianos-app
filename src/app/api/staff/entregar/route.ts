@@ -11,8 +11,11 @@ export async function POST(req: Request) {
   const rol = await rolActual();
   if (!rol) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
   const body = (await req.json().catch(() => ({}))) as {
-    alumnoId?: unknown; cartones?: unknown; personas?: unknown; cantidad?: unknown; puesto?: unknown;
+    operacionId?: unknown; alumnoId?: unknown; cartones?: unknown; personas?: unknown; cantidad?: unknown; puesto?: unknown;
   };
+  if (typeof body?.operacionId !== "string" || !UUID.test(body.operacionId)) {
+    return NextResponse.json({ error: "Falta el identificador del registro. Recarga el escáner." }, { status: 400 });
+  }
   const alumnoId = typeof body.alumnoId === "string" ? body.alumnoId : "";
   const cartones = Number(body.cartones ?? body.cantidad ?? 0);
   const personas = Number(body.personas ?? 0);
@@ -21,10 +24,13 @@ export async function POST(req: Request) {
   }
   const puesto = typeof body.puesto === "string" ? body.puesto.replace(/[\r\n\t]+/g, " ").trim().slice(0, 30) : "";
   try {
-    const fila = await db().registrarPuerta(alumnoId, cartones, personas, `${rol}${puesto ? `:${puesto}` : ""}`);
+    const fila = await db().registrarPuerta(alumnoId, cartones, personas, `${rol}${puesto ? `:${puesto}` : ""}`, body.operacionId);
     return NextResponse.json({ ok: true, ...fila });
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes("OPERACION_DISTINTA")) {
+      return NextResponse.json({ error: "Ya se registró otra cantidad. Vuelve a consultar el saldo." }, { status: 409 });
+    }
     if (msg.includes("EXCEDE_CARTONES")) {
       return NextResponse.json({ error: "Supera los cartones pagados (¿ya los entregó otro puesto?)" }, { status: 409 });
     }
