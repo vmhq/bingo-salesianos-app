@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { esCursoValido } from "./cursos";
 import { MAX_CANTIDAD_COMPRA } from "./limites-point";
+import { nombreOperador } from "./operador";
 import { normalizarRut } from "./rut";
 
 const TextoOpcional = (max: number) =>
@@ -16,7 +17,7 @@ const Base = z.object({
   telefono: z.string().trim().max(20).optional().default(""),
   cantidad: z.coerce.number().int().min(1).max(MAX_CANTIDAD_COMPRA),
   ingresar: z.boolean(),
-  puesto: TextoOpcional(30),
+  puesto: z.string().transform(nombreOperador).refine(Boolean, "Escribe al menos 3 letras de tu nombre para registrar la venta."),
 });
 
 function validarRut(d: z.infer<typeof Base>, ctx: z.RefinementCtx) {
@@ -42,6 +43,6 @@ export function datosVenta(d: z.infer<typeof Base>, precio: number, rol: string)
     compraId: d.id, rut, precio, cantidad: d.cantidad, ingresar: d.ingresar,
     alumnoNombre: d.alumnoNombre, curso: d.curso, compradorNombre: d.compradorNombre,
     email: rut ? d.email : "", telefono: d.telefono,
-    staff: `${rol}${d.puesto ? `:${d.puesto}` : ""}`,
+    staff: `${rol}:${d.puesto}`,
   };
 }
