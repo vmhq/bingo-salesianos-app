@@ -671,8 +671,10 @@ main.login .titulo-pagina { margin-top: clamp(8px, 6vh, 48px); }
 .segmentado.ancho-completo { display: flex; width: 100%; }
 .segmentado.ancho-completo > * { flex: 1; }
 
-main.staff h1 { margin-bottom: 16px; }
-main.escaner { max-width: 1080px; padding-top: clamp(20px, 3vw, 36px); }
+main.staff { padding-top: clamp(20px, 3vw, 36px); }
+main.escaner { max-width: 1080px; }
+.staff-encabezado, .staff-titulo { max-width: 1040px; margin-inline: auto; }
+.staff-encabezado .staff-titulo { margin-bottom: 0; }
 .staff-titulo { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
 main.staff .staff-titulo h1, .staff-titulo .barra-staff { margin: 0; }
 .controles-escaner label { margin-top: 0; font-size: 0.9375rem; }
@@ -680,6 +682,8 @@ main.staff .staff-titulo h1, .staff-titulo .barra-staff { margin: 0; }
 .campo-puesto .en-linea { flex-wrap: wrap; }
 .campo-puesto .en-linea > input { flex-basis: 180px; }
 @container (max-width: 860px) {
+  .staff-encabezado { text-align: center; }
+  .admin-titulo { justify-content: center; }
   .staff-titulo { flex-direction: column-reverse; margin-bottom: 16px; }
   .staff-titulo .barra-staff { width: 100%; }
 }
@@ -783,7 +787,6 @@ main.staff .staff-titulo h1, .staff-titulo .barra-staff { margin: 0; }
 
 /* ---------- Panel de la directiva (/admin) ---------- */
 .admin-titulo { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
-main.admin .admin-titulo h1 { margin: 0; }
 .estado-venta {
   display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
   font-size: 0.82rem; font-weight: 700; background: var(--ok-bg); color: var(--ok);
