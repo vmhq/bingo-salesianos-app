@@ -41,8 +41,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="ancho staff">
-      <BarraStaff rol={rol} seccion="presencial" />
-      <h1>Venta presencial</h1>
+      <div className="staff-titulo">
+        <h1>Venta presencial</h1>
+        <BarraStaff rol={rol} seccion="presencial" />
+      </div>
       <div className="staff-cols">
         <VentaPresencial precio={precio.presencial} />
         <div className="staff-col ancha">

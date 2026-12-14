@@ -50,14 +50,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="ancho staff admin">
-      <BarraStaff rol={rol} seccion="panel" />
-      <div className="admin-titulo">
-        <h1>Panel</h1>
-        <Badge variant={venta.estado === "abierta" ? "success" : "warning"}>
-          Venta online {venta.estado === "abierta" ? "abierta" : "cerrada"}
-        </Badge>
+      <div className="staff-encabezado">
+        <div className="staff-titulo">
+          <div className="admin-titulo">
+            <h1>Panel</h1>
+            <Badge variant={venta.estado === "abierta" ? "success" : "warning"}>
+              Venta online {venta.estado === "abierta" ? "abierta" : "cerrada"}
+            </Badge>
+          </div>
+          <BarraStaff rol={rol} seccion="panel" />
+        </div>
+        <p className="muted mt-0">{config.evento.nombre}</p>
       </div>
-      <p className="muted mt-0">{config.evento.nombre}</p>
 
       {process.env.NODE_ENV === "production" && !captchaActivo() && (
         <div className="mt-12">
