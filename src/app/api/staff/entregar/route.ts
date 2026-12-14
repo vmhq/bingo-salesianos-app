@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Indica cartones y/o personas a registrar" }, { status: 400 });
   }
   const puesto = nombreOperador(body.puesto);
-  if (!puesto) return NextResponse.json({ error: "Ingresa tu nombre para registrar en la puerta" }, { status: 400 });
+  if (!puesto) return NextResponse.json({ error: "Escribe al menos 3 letras de tu nombre para registrar el ingreso" }, { status: 400 });
   try {
     const fila = await db().registrarPuerta(alumnoId, cartones, personas, `${rol}:${puesto}`, body.operacionId);
     return NextResponse.json({ ok: true, ...fila });

@@ -231,7 +231,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       <div className="staff-cols">
         <div className="staff-col card controles-escaner">
           <div className="campo-puesto">
-            <label htmlFor="puesto">Tu nombre <span className="muted">(obligatorio)</span></label>
+            <label htmlFor="puesto">Tu nombre <span className="muted">(mínimo 3 letras)</span></label>
             <div className="en-linea">
               <input id="puesto" value={nombre} placeholder="Ej. Ana Pérez" required autoComplete="off"
                 maxLength={MAX_NOMBRE_OPERADOR} readOnly={camara === "activa" || camara === "iniciando" || cargando}
@@ -266,11 +266,11 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
             />
           )}
 
-          <form className="buscar-rut" onSubmit={(e) => { e.preventDefault(); if (puesto && rut && !cargando) { ocupado.current = false; consultar({ rut }); } }}>
+          <form className="buscar-rut" onSubmit={(e) => { e.preventDefault(); if (rut && !cargando) { ocupado.current = false; consultar({ rut }); } }}>
             <label htmlFor="rut-alumno">RUT del alumno</label>
             <div className="en-linea">
               <CampoRut id="rut-alumno" value={rut} onChange={setRut} />
-              <Button type="submit" variant="primary" size="lg" disabled={!puesto || !rut || cargando} loading={cargando} icon={<Icono nombre="buscar" />}>
+              <Button type="submit" variant="primary" size="lg" disabled={!rut || cargando} loading={cargando} icon={<Icono nombre="buscar" />}>
                 Buscar
               </Button>
             </div>
@@ -287,7 +287,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
                   <Icono nombre="escanear" />
                   <strong>{camara === "activa" ? "Esperando un QR" : "Resultado de la consulta"}</strong>
                   <span>{!puesto
-                    ? "Ingresa tu nombre para activar la cámara o buscar por RUT."
+                    ? "Escribe al menos 3 letras de tu nombre para activar la cámara o registrar ingresos."
                     : camara === "activa"
                       ? "Acerca el código del apoderado a la cámara."
                       : "Escanea un código QR o busca al alumno por RUT."}</span>
