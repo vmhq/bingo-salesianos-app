@@ -60,7 +60,7 @@ test("la puerta exige nombre para el QR y el registro, y distingue operadores co
   const { alumnoId } = compraPagada(base.motor, { rut, cantidad: 2 });
   const codigo = base.motor.resumenPorId(alumnoId)!.qr_token;
   const datos = { alumnoId, cartones: 1, personas: 1 };
-  for (const puesto of [undefined, "   ", "123", "A".repeat(31)]) {
+  for (const puesto of [undefined, "   ", "123", "A", "An", "Á ñ-1", "A".repeat(31)]) {
     assert.equal((await consultar(peticion({ codigo, puesto }))).status, 400);
     assert.equal((await entregar(peticion({ ...datos, operacionId: randomUUID(), puesto }))).status, 400);
   }

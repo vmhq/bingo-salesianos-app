@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
   let alumno: ResumenAlumno | null = null;
   if (codigo) {
-    if (!nombreOperador(body.puesto)) return NextResponse.json({ error: "Ingresa tu nombre para escanear" }, { status: 400 });
+    if (!nombreOperador(body.puesto)) return NextResponse.json({ error: "Escribe al menos 3 letras de tu nombre para escanear" }, { status: 400 });
     const token = extraerToken(codigo);
     if (!token) return NextResponse.json({ estado: "invalido", mensaje: "QR no reconocido" });
     alumno = await resumenPorToken(token);
