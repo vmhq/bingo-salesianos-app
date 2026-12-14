@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@cloudflare/kumo/components/badge";
 import { Banner } from "@cloudflare/kumo/components/banner";
@@ -9,6 +9,7 @@ import { Tabs } from "@cloudflare/kumo/components/tabs";
 import { formatearRut, normalizarRut } from "@/lib/rut";
 import { esFallido, usarCobroPoint, type ResultadoVenta } from "./usarCobroPoint";
 import TerminalPoint from "./TerminalPoint";
+import { MAX_NOMBRE_OPERADOR, nombreOperador } from "@/lib/operador";
 import { esCursoValido } from "@/lib/cursos";
 import CampoRut from "../CampoRut";
 import Icono from "../Icono";
@@ -25,9 +26,6 @@ type Medio = "point" | "efectivo" | "pos";
 
 const NOMBRE: Record<Medio, string> = { point: "POS Point", efectivo: "Efectivo", pos: "POS (manual)" };
 
-function leer(k: string) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
-function guardar(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* */ } }
-
 export default function VentaPresencial({ precio }: { precio: number }) {
   const router = useRouter();
   const { confirmar, dialogo } = usarConfirmar();
@@ -43,7 +41,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   const [email, setEmail] = useState("");
   const [referencia, setReferencia] = useState("");
   const [infoRut, setInfoRut] = useState("");
-  const [puesto, setPuesto] = useState("");
+  const [operador, setOperador] = useState("");
+  const puesto = nombreOperador(operador);
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [res, setRes] = useState<ResultadoVenta | null>(null);
@@ -56,8 +55,6 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     setError(mensaje);
   });
   const { cobro } = point;
-
-  useEffect(() => setPuesto(leer("bingo_puesto")), []);
 
   const total = cantidad * precio;
   const errorPoint = medio === "point" ? errorMontoPoint(total) : null;
@@ -94,7 +91,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (enviando || point.ocupado) return;
+    if (!puesto || enviando || point.ocupado) return;
     setError("");
     if (!ingresar && (!conAlumno || !rut)) {
       setError("Para registrar el ingreso más tarde se necesita el RUT del alumno.");
@@ -275,6 +272,11 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   return (
     <form className="card staff-col venta-form" onSubmit={enviar} inert={enviando || point.ocupado}>
       {dialogo}
+      <div className="campo-puesto">
+        <label htmlFor="vp-puesto" className="mt-0">Tu nombre <span className="muted">(mínimo 3 letras)</span></label>
+        <input id="vp-puesto" value={operador} placeholder="Ej. Ana Pérez" required autoComplete="off"
+          maxLength={MAX_NOMBRE_OPERADOR} onChange={(e) => setOperador(e.target.value)} />
+      </div>
       <p className="muted mt-0">
         Solo ingreso, <strong className="texto-normal">sin cartón</strong> · 1 persona por entrada ·{" "}
         <strong className="texto-normal">${precio.toLocaleString("es-CL")}</strong> c/u
@@ -354,10 +356,6 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         </>
       )}
 
-      <label htmlFor="vp-puesto">Caja / persona que registra</label>
-      <input id="vp-puesto" value={puesto} placeholder="Ej: Caja 1 - Ana" maxLength={30}
-        onChange={(e) => { setPuesto(e.target.value); guardar("bingo_puesto", e.target.value); }} />
-
       <div className="total">
         <span>Total a cobrar</span>
         <strong>${total.toLocaleString("es-CL")}</strong>
@@ -373,7 +371,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
           <Banner variant="error" size="sm" icon={<Icono nombre="xCirculo" />} description={error} />
         </div>
       )}
-      <button className="btn ok grande" type="submit" disabled={enviando || point.ocupado || !!errorPoint} aria-busy={enviando || point.ocupado}>
+      <button className="btn ok grande" type="submit" disabled={!puesto || enviando || point.ocupado || !!errorPoint} aria-busy={enviando || point.ocupado}>
         {enviando || point.ocupado
           ? "Enviando…"
           : medio === "point" ? <><Icono nombre="tarjeta" />Cobrar en POS</> : medio === "pos" ? "Registrar pago POS (manual)" : "Registrar pago en efectivo"}

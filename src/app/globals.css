@@ -673,7 +673,8 @@ main.login .titulo-pagina { margin-top: clamp(8px, 6vh, 48px); }
 
 main.staff { padding-top: clamp(20px, 3vw, 36px); }
 main.escaner { max-width: 1080px; }
-.staff-encabezado, .staff-titulo { max-width: 1040px; margin-inline: auto; }
+/* Mantener la barra en el borde derecho del escáner, incluso en vistas más anchas. */
+.staff-titulo { padding-inline-end: max(0px, (100% - 1040px) / 2); }
 .staff-encabezado .staff-titulo { margin-bottom: 0; }
 .staff-titulo { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
 main.staff .staff-titulo h1, .staff-titulo .barra-staff { margin: 0; }

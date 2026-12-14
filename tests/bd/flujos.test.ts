@@ -50,7 +50,7 @@ after(() => {
 });
 
 const peticion = (datos: object) => new Request("https://ejemplo.cl", { method: "POST", body: JSON.stringify(datos) });
-const venta = () => ({ id: randomUUID(), cantidad: 1, ingresar: true });
+const venta = () => ({ id: randomUUID(), cantidad: 1, ingresar: true, puesto: "  Ana   Pérez " });
 const point = () => ({ ...venta(), terminalId: "terminal-prueba" });
 const orden = (id: string) => ({ id: "orden1", external_reference: id, total_amount: "15000", status: "processed" });
 const pago = (id: string) => ({ id: 123, external_reference: id, currency_id: "CLP", transaction_amount: 15000, status: "approved" });
@@ -90,6 +90,16 @@ test("la API de puerta exige un identificador y tolera el reenvío parcial", asy
   assert.equal((await entregar(peticion({ ...solicitud, personas: 2 }))).status, 409);
 });
 
+test("toda venta presencial exige el nombre del operador antes de crear la compra", async () => {
+  for (const puesto of [undefined, "   ", "123", "An", "Á ñ-1", "A".repeat(31)]) {
+    for (const medio of ["efectivo", "pos"]) {
+      assert.equal((await manual(peticion({ ...venta(), medio, puesto }))).status, 400);
+    }
+    assert.equal((await cobrar(peticion({ ...point(), puesto }))).status, 400);
+  }
+  assert.equal(base.motor.exportarRespaldo().compras.length, 0);
+});
+
 test("no se permiten ventas con ingreso diferido sin RUT en ninguno de los canales", async () => {
   assert.equal((await manual(peticion({ ...venta(), medio: "efectivo", ingresar: false }))).status, 400);
   assert.equal((await cobrar(peticion({ ...point(), ingresar: false }))).status, 400);
@@ -99,6 +109,7 @@ test("no se permiten ventas con ingreso diferido sin RUT en ninguno de los canal
 test("un reintento manual usa el monto original y rechaza cambios de cantidad o medio", async () => {
   const datos = { ...venta(), medio: "efectivo" };
   assert.equal((await manual(peticion(datos))).status, 200);
+  assert.equal(base.motor.obtenerCompra(datos.id)?.registrado_por, "staff:Ana Pérez");
   base.motor.guardarConfiguracion("precio_presencial", 20000, "admin");
   const respuesta = await (await manual(peticion(datos))).json();
   assert.equal(respuesta.duplicado, true);
@@ -119,6 +130,7 @@ test("un timeout conserva la operación Point, la clave y el cuerpo del cobro or
   });
   assert.equal((await cobrar(peticion(datos))).status, 502);
   assert.equal(base.motor.obtenerCompra(datos.id)?.estado, "pendiente");
+  assert.equal(base.motor.obtenerCompra(datos.id)?.registrado_por, "staff:Ana Pérez");
   base.motor.guardarConfiguracion("precio_presencial", 19000, "admin");
   assert.equal((await cobrar(peticion({ ...datos, terminalId: "otro-terminal" }))).status, 409);
   assert.equal((await cobrar(peticion({ recuperarId: datos.id }))).status, 200);
