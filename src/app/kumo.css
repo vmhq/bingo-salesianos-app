@@ -1,34 +1,54 @@
 @import "@cloudflare/kumo/styles/standalone";
 
 /*
- * Armonización de tokens de @cloudflare/kumo con la identidad visual de Salesianos Alameda.
+ * Armonización de tokens de @cloudflare/kumo con la línea de diseño de globals.css (estilo vercel.com:
+ * grises neutros, Geist y acción principal negra en claro / blanca en oscuro).
  * Solo se carga en /admin y /staff (vía sus layout.tsx) para mantener las rutas públicas livianas.
  */
 :root,
 [data-mode="dark"] {
   --font-sans: var(--sans);
+  --font-mono: var(--mono);
 
-  /* Marca Salesianos en lugar del naranjo por defecto de Cloudflare */
-  --color-kumo-brand: var(--marino);
-  --color-kumo-brand-hover: var(--marino-oscuro);
+  /* Acción principal monocroma en lugar del azul por defecto de Kumo */
+  --color-kumo-brand: var(--primary);
+  --color-kumo-brand-hover: var(--primary-hover);
   --text-color-kumo-brand: var(--acento);
+  --text-color-kumo-link: var(--acento);
   --color-kumo-focus: var(--acento);
 
-  /* Superficies y bordes sincronizados con globals.css (claro cálido / oscuro índigo) */
+  /* Superficies y bordes sincronizados con globals.css */
   --color-kumo-canvas: var(--bg);
   --color-kumo-base: var(--card);
   --color-kumo-elevated: var(--card);
   --color-kumo-overlay: var(--card);
-  --color-kumo-control: var(--card);
+  --color-kumo-control: var(--field);
   --color-kumo-recessed: var(--soft);
   --color-kumo-tint: var(--soft);
-  --color-kumo-line: var(--line);
+  --color-kumo-line: var(--line-fuerte);
   --color-kumo-hairline: var(--line);
 
   /* Texto */
   --text-color-kumo-default: var(--text);
   --text-color-kumo-strong: var(--text);
   --text-color-kumo-subtle: var(--muted);
+}
+
+/*
+ * Botones primarios de Kumo: planos (sin el degradado de realce) y con texto que contrasta con el fondo.
+ * Kumo fija `!text-white`; en modo oscuro el botón es blanco, así que el texto pasa a casi negro.
+ * Las declaraciones !important de una capa anterior (base) ganan a las de la capa utilities de Kumo.
+ */
+@layer base {
+  [style*="--kumo-button-emphasis-gradient-start"] {
+    --kumo-button-emphasis-gradient-start: var(--kumo-button-emphasis-bg) !important;
+  }
+  [style*="var(--color-kumo-brand)"]:not(:disabled):hover {
+    --kumo-button-emphasis-bg: var(--color-kumo-brand-hover) !important;
+  }
+  [style*="var(--color-kumo-brand)"] {
+    color: var(--primary-text) !important;
+  }
 }
 
 /* Contexto de apilamiento para que portales de Kumo (Dialog, Toast, Tooltip, Combobox) queden siempre encima */
@@ -50,7 +70,7 @@
 
 .kumo-tabla-wrap {
   overflow-x: auto;
-  border-radius: var(--radius-md);
+  border-radius: var(--r);
   border: 1px solid var(--line);
   background: var(--card);
 }
@@ -61,10 +81,9 @@
 
 .kumo-tabla-wrap th {
   position: static;
-  background: var(--soft);
-  text-transform: uppercase;
-  font-size: 0.72rem;
-  letter-spacing: 0.05em;
+  background: var(--bg);
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -73,9 +92,9 @@
 }
 
 .kumo-dialogo-titulo {
-  font-family: var(--serif);
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   line-height: 1.2;
   margin: 0;
   color: var(--text);
@@ -159,7 +178,7 @@
   cursor: pointer;
   text-align: left;
   color: var(--acento);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .boton-enlace:hover {

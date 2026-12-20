@@ -39,36 +39,36 @@ export async function enviarCorreoEntrada(opts: {
   const logo = `${config.baseUrl}/logo-salesianos-160.png`;
   const personas = alumno.pagadas * 2 + alumno.presenciales;
   const html = `<!doctype html><html><head><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"></head>
-<body style="margin:0;background:#f7f7f5;font-family:Inter,Arial,Helvetica,sans-serif;color:#111111">
+<body style="margin:0;background:#fafafa;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif;color:#171717">
 <div style="max-width:520px;margin:0 auto;padding:24px 16px">
   <div style="text-align:center;margin:0 0 16px">
     <img src="${logo}" width="48" height="60" alt="Salesianos Alameda" style="display:inline-block"/>
   </div>
-  <div style="background:#ffffff;border:1px solid #e8e8e6;border-radius:20px;padding:28px;text-align:center">
-    <h1 style="margin:0 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:26px;letter-spacing:-0.5px">${esc(ev.nombre)}</h1>
-    <p style="margin:0 0 20px;color:#6b6b6b">${actualizado
+  <div style="background:#ffffff;border:1px solid #ebebeb;border-radius:12px;padding:28px;text-align:center">
+    <h1 style="margin:0 0 6px;font-size:26px;font-weight:600;letter-spacing:-1px">${esc(ev.nombre)}</h1>
+    <p style="margin:0 0 20px;color:#666666">${actualizado
       ? "Este es tu QR actualizado. <strong>El QR anterior ya no sirve.</strong>"
       : opts.cantidadCompra <= 0
         ? "Aquí tienes tu código QR de entrada."
         : `¡Gracias${opts.compradorNombre ? ` ${esc(opts.compradorNombre)}` : ""}! Tu pago fue confirmado.`}</p>
-    <img src="cid:qr-entrada" width="240" height="240" alt="Código QR de entrada" style="display:block;margin:0 auto 16px;border:1px solid #e8e8e6;border-radius:16px;padding:8px;background:#ffffff"/>
+    <img src="cid:qr-entrada" width="240" height="240" alt="Código QR de entrada" style="display:block;margin:0 auto 16px;border:1px solid #ebebeb;border-radius:8px;padding:8px;background:#ffffff"/>
     <p style="margin:0 0 2px;font-size:18px;font-weight:600">${esc(alumno.nombre)}</p>
-    <p style="margin:0 0 18px;color:#6b6b6b">${esc(alumno.curso)} · RUT ${esc(formatearRut(alumno.rut))}</p>
+    <p style="margin:0 0 18px;color:#666666">${esc(alumno.curso)} · RUT ${esc(formatearRut(alumno.rut))}</p>
     <table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 18px;text-align:left;font-size:14px">
-      ${actualizado || opts.cantidadCompra <= 0 ? "" : `<tr><td style="padding:10px 0;border-top:1px solid #e8e8e6;color:#6b6b6b">Esta compra</td>
-          <td style="padding:10px 0;border-top:1px solid #e8e8e6;text-align:right;font-weight:600">${opts.cantidadCompra} ${opts.tipo === "ingreso" ? "entrada(s) presencial(es) · sin cartón" : "entrada(s) con cartón"}</td></tr>`}
-      ${alumno.pagadas > 0 ? `<tr><td style="padding:10px 0;border-top:1px solid #e8e8e6;color:#6b6b6b">Cartones</td><td style="padding:10px 0;border-top:1px solid #e8e8e6;text-align:right;font-weight:600">${alumno.pagadas} (1 cartón para 2 personas)</td></tr>` : ""}
-      ${alumno.presenciales > 0 ? `<tr><td style="padding:10px 0;border-top:1px solid #e8e8e6;color:#6b6b6b">Entradas presenciales</td><td style="padding:10px 0;border-top:1px solid #e8e8e6;text-align:right;font-weight:600">${alumno.presenciales} (1 persona c/u)</td></tr>` : ""}
-      <tr><td style="padding:10px 0;border-top:1px solid #e8e8e6;border-bottom:1px solid #e8e8e6;color:#6b6b6b">Pueden ingresar</td>
-          <td style="padding:10px 0;border-top:1px solid #e8e8e6;border-bottom:1px solid #e8e8e6;text-align:right;font-weight:700">${personas} persona(s)</td></tr>
+      ${actualizado || opts.cantidadCompra <= 0 ? "" : `<tr><td style="padding:10px 0;border-top:1px solid #ebebeb;color:#666666">Esta compra</td>
+          <td style="padding:10px 0;border-top:1px solid #ebebeb;text-align:right;font-weight:600">${opts.cantidadCompra} ${opts.tipo === "ingreso" ? "entrada(s) presencial(es) · sin cartón" : "entrada(s) con cartón"}</td></tr>`}
+      ${alumno.pagadas > 0 ? `<tr><td style="padding:10px 0;border-top:1px solid #ebebeb;color:#666666">Cartones</td><td style="padding:10px 0;border-top:1px solid #ebebeb;text-align:right;font-weight:600">${alumno.pagadas} (1 cartón para 2 personas)</td></tr>` : ""}
+      ${alumno.presenciales > 0 ? `<tr><td style="padding:10px 0;border-top:1px solid #ebebeb;color:#666666">Entradas presenciales</td><td style="padding:10px 0;border-top:1px solid #ebebeb;text-align:right;font-weight:600">${alumno.presenciales} (1 persona c/u)</td></tr>` : ""}
+      <tr><td style="padding:10px 0;border-top:1px solid #ebebeb;border-bottom:1px solid #ebebeb;color:#666666">Pueden ingresar</td>
+          <td style="padding:10px 0;border-top:1px solid #ebebeb;border-bottom:1px solid #ebebeb;text-align:right;font-weight:700">${personas} persona(s)</td></tr>
     </table>
     ${ev.fecha ? `<p style="margin:0 0 4px">📅 ${esc(ev.fecha)}</p>` : ""}
     ${ev.lugar ? `<p style="margin:0 0 16px">📍 ${esc(ev.lugar)}</p>` : ""}
-    <p style="margin:0 0 20px;font-size:14px;color:#3f3f3f">Muestra este QR en la entrada para ingresar${alumno.pagadas > 0 ? " y retirar tus cartones" : ""}.<br/>Es el mismo QR para todas las entradas de este RUT.<br/>Si tu acompañante llega después, puede ingresar con este mismo QR.</p>
-    <a href="${link}" style="display:inline-block;background:#0a0a0a;color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:999px;font-weight:600">Ver mi entrada</a>
+    <p style="margin:0 0 20px;font-size:14px;color:#4d4d4d">Muestra este QR en la entrada para ingresar${alumno.pagadas > 0 ? " y retirar tus cartones" : ""}.<br/>Es el mismo QR para todas las entradas de este RUT.<br/>Si tu acompañante llega después, puede ingresar con este mismo QR.</p>
+    <a href="${link}" style="display:inline-block;background:#171717;color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:999px;font-weight:600">Ver mi entrada</a>
   </div>
   <p style="font-size:12px;color:#8a8a8a;text-align:center;margin:16px 0 4px">No compartas este QR: quien lo presente podrá ingresar${alumno.pagadas > 0 ? " y retirar los cartones" : ""}.</p>
-  <p style="font-size:13px;color:#6b6b6b;text-align:center;margin:0"><strong style="color:#111111">Centro de Padres y Madres de Salesianos Alameda</strong></p>
+  <p style="font-size:13px;color:#666666;text-align:center;margin:0"><strong style="color:#171717">Centro de Padres y Madres de Salesianos Alameda</strong></p>
 </div></body></html>`;
 
   const asunto = `${actualizado ? "Tu QR actualizado" : "Tu entrada"} para ${ev.nombre} – ${alumno.nombre}`.replace(/[\r\n\t]+/g, " ").trim();

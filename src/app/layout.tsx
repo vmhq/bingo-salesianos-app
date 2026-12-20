@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { ViewTransition } from "react";
 import { config } from "@/lib/config";
@@ -8,9 +8,10 @@ import NavSitio from "./NavSitio";
 import SelectorTema, { scriptTema } from "./SelectorTema";
 
 // Fuentes servidas desde el propio sitio (next/font): sin pedir nada a Google desde el navegador
-// y sin salto de diseño mientras cargan
-const serif = Fraunces({ subsets: ["latin"], axes: ["opsz"], variable: "--font-serif", display: "swap" });
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+// y sin salto de diseño mientras cargan. Geist y Geist Mono (licencia OFL) dan el aire de vercel.com.
+// Las variables llevan nombre propio para no chocar con --font-sans/--font-mono de Kumo (Tailwind).
+const sans = Geist({ subsets: ["latin"], variable: "--fuente-geist", display: "swap" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--fuente-geist-mono", display: "swap" });
 
 const ORGANIZA = "Centro de Padres y Madres de Salesianos Alameda";
 const DIRECCION = "Ricardo Cumming 4, Santiago";
@@ -29,15 +30,15 @@ export const viewport: Viewport = {
   initialScale: 1,
   colorScheme: "light dark",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#181a36" },
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const nombre = config.evento.nombre;
   return (
-    <html lang="es" className={`${serif.variable} ${sans.variable}`} suppressHydrationWarning>
+    <html lang="es" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: scriptTema }} />
       </head>
