@@ -1,5 +1,11 @@
 import type { NextConfig } from "next";
 
+/**
+ * En `next dev`, React usa eval() para reconstruir pilas de llamadas en el panel de errores; sin permiso,
+ * Next muestra un aviso "1 Issue" en cada página. En producción nunca usa eval(), así que solo se permite aquí.
+ */
+const evalDesarrollo = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
+
 /** Cabeceras de seguridad para todas las páginas */
 const seguridad = [
   // Restringe orígenes externos y evita clickjacking (compatible con Next.js, Turnstile y cámara QR; las fuentes se sirven desde el sitio)
@@ -7,7 +13,7 @@ const seguridad = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+      `script-src 'self' 'unsafe-inline'${evalDesarrollo} https://challenges.cloudflare.com`,
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self'",
       "img-src 'self' data: blob:",
