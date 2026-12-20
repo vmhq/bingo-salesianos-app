@@ -58,7 +58,7 @@ GitLab CI (`.gitlab-ci.yml`) corre tipos, `bun run test`, `bun run test:bd` y el
 - **Efectivo y POS manual**. Si falla la respuesta, reintenta con los mismos datos. Si eliges registrar el ingreso después, debes indicar el RUT para que el escáner encuentre la compra.
 - **Puerta**. Si se corta la conexión al registrar, vuelve a pulsar **Registrar** en la misma ficha. El reintento conserva el identificador de la operación. Si ya cambiaste de ficha, consulta el saldo antes de marcar un nuevo ingreso.
 
-El esquema SQLite se actualiza automáticamente a la versión 2 al primer acceso. Tras actualizar la aplicación, recarga las pestañas de escáner que estuvieran abiertas para que envíen el identificador de cada operación.
+El esquema SQLite se actualiza automáticamente a la versión 3 al primer acceso. Tras actualizar la aplicación, recarga las pestañas de escáner que estuvieran abiertas para que envíen el identificador de cada operación.
 
 ## Día del evento ✅
 
@@ -68,6 +68,15 @@ El esquema SQLite se actualiza automáticamente a la versión 2 al primer acceso
 - [ ] Descargar la **lista CSV** y el **respaldo JSON** desde `/admin` (por si falla internet).
 - [ ] Revisar en `/admin` las fechas de la venta online (o usar `VENTAS_ABIERTAS=false` para cerrarla a mano).
 - [ ] Cada persona abre `/staff` con la clave compartida, escribe su nombre y activa la cámara. Si cambia el operador en el mismo dispositivo, pulsa **Cambiar operador**. Al recargar se vuelve a pedir el nombre.
+
+## Seguridad 🔐
+
+- **Claves**: `ADMIN_PASSWORD` y `STAFF_PASSWORD` deben ser distintas (si son iguales, nadie entra como admin y queda un error en el log) y largas; la de admin, aleatoria y conocida solo por la directiva. Activar Turnstile (`TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`) protege además el login de intentos automáticos.
+- **Sesiones**: "Salir" invalida esa sesión en el servidor (una copia de la cookie deja de servir). Tras actualizar a esta versión, todos deben entrar de nuevo una vez.
+- **Después del evento**: cambiar `STAFF_PASSWORD` y usar **Cerrar todas las sesiones** en `/admin`. La clave de staff la conocen muchos voluntarios y permite registrar ventas en efectivo: cuadrar la caja contra las ventas presenciales del panel.
+- **Alerta "correo_no_autorizado"**: alguien intentó comprar con un RUT que ya tiene compras pagadas con otro correo. Puede ser la familia con otro correo, o un tercero que pagó primero con ese RUT. Al autorizar un correo nuevo, revisa los que siguen autorizados y quita los que no sean de la familia (eso invalida su QR).
+- **Datos personales**: la lista CSV y el respaldo JSON contienen RUT de alumnos (menores de edad), correos y códigos QR. Guárdalos solo en equipos de la directiva y bórralos cuando ya no se necesiten.
+- **CSP**: en Cloudflare, `worker-cloudflare.ts` pone en cada respuesta una política con un nonce nuevo; solo corren los scripts de la app (y Turnstile). En `next dev` rige la política de respaldo de `next.config.ts`.
 
 ## Licencia
 

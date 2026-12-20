@@ -33,6 +33,7 @@ const ALERTAS_EVENTOS = [
   "monto_invalido",
   "reembolso_parcial",
   "login_rafaga_global",
+  "correo_no_autorizado",
   "sin_compra",
   "error",
 ] as const;
@@ -641,8 +642,47 @@ export class MotorBingo {
     });
   }
 
+  /**
+   * Descuenta solo el intento recién registrado (el correcto), no los fallidos anteriores: si un login
+   * correcto borrara todos los intentos de la IP, quien conoce la clave de staff podría alternar
+   * aciertos con intentos contra la clave de admin y saltarse los límites por IP y global.
+   * Siempre se borra exactamente una fila por acierto, así el conteo queda igual aunque haya
+   * intentos simultáneos de la misma IP.
+   */
   loginExitoso(ip: string): void {
-    this.sql.exec("DELETE FROM intentos_login WHERE ip = ?", ip);
+    this.sql.exec(
+      `DELETE FROM intentos_login WHERE id = (
+         SELECT id FROM intentos_login WHERE ip = ? ORDER BY id DESC LIMIT 1
+       )`,
+      ip,
+    );
+  }
+
+  /** Revoca una sola sesión (al cerrar sesión). Idempotente; limpia de paso las ya vencidas. */
+  revocarSesion(id: string, expSeg: number): void {
+    this.sql.transactionSync(() => {
+      const ahoraSeg = Math.floor(Date.now() / 1000);
+      this.sql.exec("DELETE FROM sesiones_revocadas WHERE exp_seg < ?", ahoraSeg);
+      this.sql.exec(
+        "INSERT OR IGNORE INTO sesiones_revocadas (id, exp_seg, created_at) VALUES (?, ?, ?)",
+        id,
+        expSeg,
+        new Date().toISOString(),
+      );
+    });
+  }
+
+  /** Versión vigente de las sesiones y si esta sesión fue revocada, en una sola consulta al Durable Object. */
+  estadoSesion(id: string): { version: number; revocada: boolean } {
+    const fila = this.sql.exec<{ valor: string }>(
+      "SELECT valor FROM configuracion WHERE clave = 'sesion_version'",
+    )[0];
+    const v = Number(parsearJson(fila?.valor ?? null) ?? 1);
+    const revocada = !!this.sql.exec<{ ok: number }>(
+      "SELECT 1 AS ok FROM sesiones_revocadas WHERE id = ? LIMIT 1",
+      id,
+    )[0];
+    return { version: Number.isInteger(v) ? v : 1, revocada };
   }
 
   cerrarTodasLasSesiones(quien: string): number {

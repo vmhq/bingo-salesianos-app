@@ -31,7 +31,13 @@ export function captchaActivo(): boolean {
   return !!siteKeyCaptcha();
 }
 
-export async function verificarCaptcha(token: string | undefined, ip: string): Promise<boolean> {
+/**
+ * Verifica el token de Turnstile. Si Cloudflare no responde, por defecto deja pasar (falla abierta) para
+ * no frenar ventas: el límite por IP sigue protegiendo. Con `fallaAbierta: false` (login) se rechaza.
+ */
+export async function verificarCaptcha(
+  token: string | undefined, ip: string, { fallaAbierta = true }: { fallaAbierta?: boolean } = {},
+): Promise<boolean> {
   if (!captchaActivo()) return true;
   if (!token || token.length > 2048) return false;
   try {
@@ -40,11 +46,11 @@ export async function verificarCaptcha(token: string | undefined, ip: string): P
       body: new URLSearchParams({ secret: config.turnstileSecretKey(), response: token, remoteip: ip }),
       signal: AbortSignal.timeout(8000),
     });
+    if (!res.ok) throw new Error(`siteverify ${res.status}`);
     const d = (await res.json()) as { success?: boolean };
     return d.success === true;
   } catch (e) {
-    // Si Cloudflare no responde, se deja pasar: el límite por IP sigue protegiendo
     console.error("verificarCaptcha", e);
-    return true;
+    return fallaAbierta;
   }
 }

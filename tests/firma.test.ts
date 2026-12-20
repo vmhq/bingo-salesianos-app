@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { firmarSesion, igualSeguro, validarFirmaMP, verificarSesion } from "../src/lib/firma.ts";
+import { firmarSesion, igualSeguro, nuevoIdSesion, rolPorContrasena, validarFirmaMP, verificarSesion } from "../src/lib/firma.ts";
 
 const secret = "secreto-de-prueba";
 function firmar(id: string, req: string, ts: string) {
@@ -22,18 +22,44 @@ test("rechaza firma alterada o ausente", () => {
 
 test("sesiones firmadas", () => {
   const ahora = 1_000_000;
-  const c = firmarSesion("staff", 3, ahora + 60, secret);
-  assert.deepEqual(verificarSesion(c, secret, ahora), { rol: "staff", version: 3 });
+  const id = nuevoIdSesion();
+  const c = firmarSesion("staff", 3, ahora + 60, id, secret);
+  assert.deepEqual(verificarSesion(c, secret, ahora), { rol: "staff", version: 3, exp: ahora + 60, id });
   assert.equal(verificarSesion(c, secret, ahora + 120), null);
   assert.equal(verificarSesion(c.replace("staff", "admin"), secret, ahora), null);
   assert.equal(verificarSesion(c.replace("staff.3.", "staff.4."), secret, ahora), null);
+  assert.equal(verificarSesion(c.replace(id, nuevoIdSesion()), secret, ahora), null, "el id va firmado");
   assert.equal(verificarSesion(c, "otro", ahora), null);
+});
+
+test("cada sesión tiene un id aleatorio distinto", () => {
+  const a = nuevoIdSesion();
+  assert.match(a, /^[a-f0-9]{32}$/);
+  assert.notEqual(a, nuevoIdSesion());
 });
 
 test("rechaza cookies del formato anterior o mal formadas", () => {
   assert.equal(verificarSesion("staff.1000060.abc", secret, 1_000_000), null);
+  // Formato anterior "rol.version.exp.hmac" (sin id de sesión), aunque esté bien firmado
+  const base = "admin.1.2000000";
+  const vieja = `${base}.${createHmac("sha256", secret).update(base).digest("base64url")}`;
+  assert.equal(verificarSesion(vieja, secret, 1_000_000), null);
+  // Id con formato inválido, aunque esté bien firmado
+  const raro = "staff.1.2000000.NO-HEX";
+  assert.equal(verificarSesion(`${raro}.${createHmac("sha256", secret).update(raro).digest("base64url")}`, secret, 1_000_000), null);
   assert.equal(verificarSesion("", secret), null);
   assert.equal(verificarSesion(undefined, secret), null);
+});
+
+test("rol por contraseña", () => {
+  assert.deepEqual(rolPorContrasena("clave-admin", "clave-admin", "clave-staff"), { rol: "admin", clavesIguales: false });
+  assert.deepEqual(rolPorContrasena("clave-staff", "clave-admin", "clave-staff"), { rol: "staff", clavesIguales: false });
+  assert.deepEqual(rolPorContrasena("otra", "clave-admin", "clave-staff"), { rol: null, clavesIguales: false });
+  assert.deepEqual(rolPorContrasena("", "clave-admin", "clave-staff"), { rol: null, clavesIguales: false });
+});
+
+test("si ADMIN_PASSWORD y STAFF_PASSWORD son iguales, nadie entra como admin", () => {
+  assert.deepEqual(rolPorContrasena("misma", "misma", "misma"), { rol: "staff", clavesIguales: true });
 });
 
 test("comparación segura", () => {

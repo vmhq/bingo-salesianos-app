@@ -53,10 +53,13 @@ export async function POST(req: Request) {
   let mensaje = "";
   switch (d.accion) {
     case "agregar_correo": {
+      const previos = (await db().correosAutorizados(alumno.id)).filter((c) => c !== d.email);
       const { liberadas } = await db().agregarCorreoAutorizado(alumno.id, d.email, "admin");
       let enviados = 0;
       for (const id of liberadas) if (await enviarCorreoCompra(id)) enviados++;
-      mensaje = `Correo autorizado.${liberadas.length ? ` ${liberadas.length} compra(s) liberada(s), ${enviados} QR enviado(s).` : ""}`;
+      mensaje = `Correo autorizado.${liberadas.length ? ` ${liberadas.length} compra(s) liberada(s), ${enviados} QR enviado(s).` : ""}` +
+        // Un correo de un tercero que pagó primero con este RUT seguiría recibiendo el QR de toda la familia
+        (previos.length ? ` Siguen autorizados: ${previos.join(", ")}. Si alguno no es de la familia, quítalo para invalidar su QR.` : "");
       break;
     }
     case "quitar_correo": {

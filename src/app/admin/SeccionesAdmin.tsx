@@ -19,6 +19,12 @@ import GestionAlumno from "./GestionAlumno";
 import PeriodoVentaAdmin from "./PeriodoVentaAdmin";
 import PrecioAdmin from "./PrecioAdmin";
 
+/** RUT asociado a una alerta (p. ej. "correo_no_autorizado"), para buscarlo en la ficha del alumno. */
+function rutDeEvento(e: EventoPago): string | null {
+  const rut = (e.detalle as { rut?: unknown } | null)?.rut;
+  return typeof rut === "string" && rut ? rut : null;
+}
+
 export type FilaCompraAdmin = Compra & { alumnos: { rut: string; nombre: string; curso: string } | null };
 
 const NOMBRE_MEDIO: Record<string, string> = {
@@ -351,7 +357,10 @@ export default function SeccionesAdmin(props: {
                             "—"
                           )}
                         </Table.Cell>
-                        <Table.Cell>{e.resultado}</Table.Cell>
+                        <Table.Cell>
+                          {e.resultado}
+                          {rutDeEvento(e) && <div className="muted chico">RUT {formatearRut(rutDeEvento(e)!)}</div>}
+                        </Table.Cell>
                       </Table.Row>
                     ))}
                   </Table.Body>
