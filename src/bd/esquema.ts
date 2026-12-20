@@ -198,6 +198,20 @@ export const MIGRACIONES: Migracion[] = [
       FROM alumnos a`,
     ],
   },
+  {
+    version: 3,
+    nombre: "sesiones_revocadas",
+    sentencias: [
+      // Sesiones cerradas con "Salir": su cookie deja de servir aunque alguien la haya copiado.
+      // exp_seg = vencimiento original de la cookie; pasado ese momento la fila ya no hace falta.
+      `CREATE TABLE sesiones_revocadas (
+        id         TEXT PRIMARY KEY,
+        exp_seg    INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX sesiones_revocadas_exp_idx ON sesiones_revocadas(exp_seg)`,
+    ],
+  },
 ];
 
 export const VERSION_ESQUEMA = MIGRACIONES[MIGRACIONES.length - 1].version;

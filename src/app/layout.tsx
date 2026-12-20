@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { ViewTransition } from "react";
 import { config } from "@/lib/config";
+import { nonceDePolitica } from "@/lib/csp";
 import "./globals.css";
 import NavSitio from "./NavSitio";
 import SelectorTema, { scriptTema } from "./SelectorTema";
@@ -35,12 +37,15 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nombre = config.evento.nombre;
+  // Nonce de la CSP (lo pone worker-cloudflare.ts en la petición). Leer las cabeceras además obliga a
+  // renderizar cada página por petición: una página estática no podría llevar un nonce nuevo.
+  const nonce = nonceDePolitica((await headers()).get("content-security-policy"));
   return (
     <html lang="es" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: scriptTema }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: scriptTema }} />
       </head>
       <body>
         <header className="topbar">

@@ -40,5 +40,8 @@
   "trustedDependencies": [
     "esbuild",
     "workerd"
-  ]
+  ],
+  "overrides": {
+    "terser": "5.51.4"
+  }
 }

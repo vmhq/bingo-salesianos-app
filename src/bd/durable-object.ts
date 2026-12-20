@@ -70,6 +70,14 @@ export class BingoDB extends DurableObject {
     this.motor.loginExitoso(ip);
   }
 
+  revocarSesion(id: string, expSeg: number): void {
+    this.motor.revocarSesion(id, expSeg);
+  }
+
+  estadoSesion(id: string): { version: number; revocada: boolean } {
+    return this.motor.estadoSesion(id);
+  }
+
   cerrarTodasLasSesiones(quien: string): number {
     return this.motor.cerrarTodasLasSesiones(quien);
   }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { config } from "@/lib/config";
 import { db, registrarEvento } from "@/lib/db";
-import { igualSeguro } from "@/lib/firma";
+import { rolPorContrasena } from "@/lib/firma";
 import { iniciarSesion } from "@/lib/sesion";
 import { captchaActivo, ipCliente, permitirPeticion, verificarCaptcha } from "@/lib/proteccion";
 
@@ -15,8 +15,9 @@ export async function POST(req: Request) {
   const p = password;
   const ip = ipCliente(req);
 
-  // CAPTCHA (si está configurado): se revisa antes de contar el intento, así un bot no bloquea la IP
-  if (!(await verificarCaptcha(typeof captcha === "string" ? captcha : undefined, ip))) {
+  // CAPTCHA (si está configurado): se revisa antes de contar el intento, así un bot no bloquea la IP.
+  // A diferencia de la compra, si Cloudflare no responde el login se rechaza (falla cerrada).
+  if (!(await verificarCaptcha(typeof captcha === "string" ? captcha : undefined, ip, { fallaAbierta: false }))) {
     return NextResponse.json({ error: "No pudimos verificar que no eres un robot. Recarga la página e inténtalo de nuevo." }, { status: 400 });
   }
 
@@ -43,8 +44,11 @@ export async function POST(req: Request) {
 
   // pequeña demora extra contra fuerza bruta
   await new Promise((r) => setTimeout(r, 400));
-  const rol = p && igualSeguro(p, config.adminPassword()) ? "admin"
-    : p && igualSeguro(p, config.staffPassword()) ? "staff" : null;
+  const { rol, clavesIguales } = rolPorContrasena(p, config.adminPassword(), config.staffPassword());
+  if (clavesIguales) {
+    // Error de configuración: con claves iguales nadie entra como admin (todo el staff sería directiva)
+    console.error("ADMIN_PASSWORD y STAFF_PASSWORD son iguales: el acceso de admin queda desactivado hasta cambiarlas");
+  }
   if (!rol) return NextResponse.json({ error: "Contraseña incorrecta" }, { status: 401 });
 
   await db().loginExitoso(ip);

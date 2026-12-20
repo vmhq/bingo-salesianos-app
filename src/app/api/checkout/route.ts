@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { config } from "@/lib/config";
-import { db } from "@/lib/db";
+import { db, registrarEvento } from "@/lib/db";
 import { crearPreferencia } from "@/lib/mercadopago";
 import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
@@ -80,6 +80,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No pudimos crear la compra. Intenta nuevamente." }, { status: 500 });
   }
   if (autorizados.length > 0 && !autorizados.includes(datos.email)) {
+    // Alerta para /admin (una por RUT cada hora): puede ser la familia con otro correo o un tercero que
+    // compró primero con este RUT y quedó como correo autorizado. Lo resuelve la directiva en la ficha.
+    if (await permitirPeticion(`alerta:correo-rut:${rut}`, 1, 60)) {
+      await registrarEvento("checkout", null, "correo_no_autorizado", { rut, email: datos.email, ip });
+    }
     return NextResponse.json({
       // Sin pistas del correo registrado: ayudarían a un tercero a adivinarlo
       error: "Este RUT ya tiene entradas compradas con otro correo. " +

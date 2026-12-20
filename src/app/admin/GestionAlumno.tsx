@@ -28,6 +28,15 @@ type Ficha = {
   }[];
 };
 
+/**
+ * Recordatorio al autorizar un correo cuando ya hay otros: si la familia reclama porque alguien compró primero
+ * con su RUT, el correo de esa persona sigue recibiendo el QR (que cubre todas las entradas) hasta quitarlo.
+ */
+function avisoOtrosCorreos(correos: string[]): string {
+  return `Siguen autorizados: ${correos.join(", ")}. Si alguno no es de la familia (por ejemplo, otra persona ` +
+    "compró primero con este RUT), quítalo: así su QR deja de servir.";
+}
+
 /** Corrección manual de un RUT: correos autorizados, compras con QR retenido, QR nuevo y datos del alumno. */
 export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string }) {
   const [rut, setRut] = useState(rutInicial);
@@ -212,7 +221,20 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
           </ul>
           <form
             className="en-linea mt-8"
-            onSubmit={(e) => { e.preventDefault(); void accion({ accion: "agregar_correo", email: nuevoCorreo }); }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void accion(
+                { accion: "agregar_correo", email: nuevoCorreo },
+                ficha.correos.length > 0
+                  ? {
+                    titulo: "Autorizar otro correo",
+                    descripcion: `¿Confirmas que ${nuevoCorreo} pertenece a la familia de ${a.nombre}?`,
+                    aviso: avisoOtrosCorreos(ficha.correos),
+                    etiquetaConfirmar: "Autorizar",
+                  }
+                  : undefined,
+              );
+            }}
           >
             <input type="email" value={nuevoCorreo} onChange={(e) => setNuevoCorreo(e.target.value)} placeholder="otro@correo.cl" aria-label="Correo a autorizar" required />
             <Button type="submit" variant="primary" size="lg" disabled={cargando} loading={cargando}>Autorizar</Button>
@@ -242,7 +264,8 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
                                 {
                                   titulo: "Autorizar correo y enviar QR",
                                   descripcion: `¿Confirmas que ${c.comprador_email} pertenece a la familia de ${a.nombre}?`,
-                                  aviso: "Al autorizarlo recibirá el QR con acceso a TODAS las entradas vigentes de este RUT.",
+                                  aviso: "Al autorizarlo recibirá el QR con acceso a TODAS las entradas vigentes de este RUT." +
+                                    (ficha.correos.length > 0 ? ` ${avisoOtrosCorreos(ficha.correos)}` : ""),
                                   etiquetaConfirmar: "Autorizar y enviar QR",
                                 },
                               )}

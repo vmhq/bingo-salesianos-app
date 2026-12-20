@@ -1,31 +1,11 @@
 import type { NextConfig } from "next";
-
-/**
- * En `next dev`, React usa eval() para reconstruir pilas de llamadas en el panel de errores; sin permiso,
- * Next muestra un aviso "1 Issue" en cada página. En producción nunca usa eval(), así que solo se permite aquí.
- */
-const evalDesarrollo = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
+import { politicaCsp } from "./src/lib/csp";
 
 /** Cabeceras de seguridad para todas las páginas */
 const seguridad = [
-  // Restringe orígenes externos y evita clickjacking (compatible con Next.js, Turnstile y cámara QR; las fuentes se sirven desde el sitio)
-  {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      `script-src 'self' 'unsafe-inline'${evalDesarrollo} https://challenges.cloudflare.com`,
-      "style-src 'self' 'unsafe-inline'",
-      "font-src 'self'",
-      "img-src 'self' data: blob:",
-      "media-src 'self' blob:",
-      "frame-src https://challenges.cloudflare.com",
-      "connect-src 'self' https://challenges.cloudflare.com",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "object-src 'none'",
-      "form-action 'self'",
-    ].join("; "),
-  },
+  // Política de respaldo (con 'unsafe-inline'): en Cloudflare, worker-cloudflare.ts la reemplaza en cada
+  // respuesta por una con nonce. `next dev` agrega 'unsafe-eval', que React usa solo en desarrollo.
+  { key: "Content-Security-Policy", value: politicaCsp({ desarrollo: process.env.NODE_ENV !== "production" }) },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
