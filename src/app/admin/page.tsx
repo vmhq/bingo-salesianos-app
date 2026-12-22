@@ -8,7 +8,7 @@ import { captchaActivo, siteKeyCaptcha } from "@/lib/proteccion";
 import Icono, { type NombreIcono } from "../Icono";
 import Login from "../Login";
 import BarraStaff from "../staff/BarraStaff";
-import SeccionesAdmin, { type FilaCompraAdmin } from "./SeccionesAdmin";
+import SeccionesAdmin, { type FilaCompraAdmin, type IndicadorRevision } from "./SeccionesAdmin";
 import { formatearFecha, utcALocal, type EstadoVenta } from "@/lib/periodo-venta";
 import { ventaActual } from "@/lib/venta";
 import { precios } from "@/lib/precio";
@@ -17,11 +17,12 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Panel" };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; rut?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; rut?: string; filtro?: string; seccion?: string }> }) {
   const rol = await rolActual();
   if (rol !== "admin") return <Login titulo="Panel de administración" captchaSiteKey={siteKeyCaptcha()} />;
 
-  const { q = "", rut: rutFicha = "" } = await searchParams;
+  const { q = "", rut: rutFicha = "", filtro: filtroUrl, seccion = "" } = await searchParams;
+  const filtro = filtroUrl === "pendientes" || filtroUrl === "sin_correo" ? filtroUrl : undefined;
   const [s, precio, venta] = await Promise.all([estadisticas(config.reservaMin), precios(), ventaActual()]);
   const zona = config.zonaHoraria;
   const textoVenta: Record<EstadoVenta, string> = {
@@ -31,21 +32,25 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     despues: `terminada (término: ${venta.periodo.termino ? formatearFecha(venta.periodo.termino, zona) : ""})`,
   };
   const personasPermitidas = s.vendidas * 2 + s.presenciales;
-  const { compras, loginFallidos, retenidas, eventos } = await db().datosPanelAdmin(
+  const { compras, totalCompras, loginFallidos, retenidas, eventos } = await db().datosPanelAdmin(
     q,
     new Date(Date.now() - 24 * 3600_000).toISOString(),
     new Date(Date.now() - 3 * 24 * 3600_000).toISOString(),
+    filtro,
   );
 
-  const indicadores: { v: string; l: string; icono: NombreIcono; tono?: "warn" | "bad" }[] = [
+  const indicadores: { v: string; l: string; icono: NombreIcono }[] = [
     { v: String(s.alumnos), l: "Alumnos con entradas", icono: "persona" },
     { v: String(s.compras), l: "Pagos aprobados", icono: "checkCirculo" },
     { v: String(s.entregadas), l: "Cartones entregados", icono: "ticket" },
     { v: `${s.ingresados} / ${personasPermitidas}`, l: "Personas ingresadas", icono: "personas" },
-    { v: String(s.pendientes), l: "Compras pendientes", icono: "reloj", tono: s.pendientes > 0 ? "warn" : undefined },
-    { v: String(s.correos_fallidos), l: "Correos sin enviar", icono: "correo", tono: s.correos_fallidos > 0 ? "bad" : undefined },
-    { v: String(s.retenidas ?? 0), l: "QR retenidos", icono: "candado", tono: (s.retenidas ?? 0) > 0 ? "warn" : undefined },
-    { v: String(loginFallidos ?? 0), l: "Logins fallidos (24 h)", icono: "llave", tono: (loginFallidos ?? 0) > 0 ? "bad" : undefined },
+  ];
+  // Lo que puede requerir una acción: va primero en el resumen y lleva a la lista correspondiente
+  const pendientesRevision: IndicadorRevision[] = [
+    { v: s.retenidas ?? 0, l: "QR retenidos", icono: "candado", tono: "warn", destino: "alumnos" },
+    { v: s.correos_fallidos, l: "Correos sin enviar", icono: "correo", tono: "bad", destino: "sin_correo" },
+    { v: s.pendientes, l: "Compras pendientes", icono: "reloj", tono: "warn", destino: "pendientes" },
+    { v: loginFallidos ?? 0, l: "Logins fallidos (24 h)", icono: "llave", tono: "bad" },
   ];
 
   return (
@@ -78,37 +83,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
-      <section className="resumen-admin" aria-label="Recaudación">
-        <div className="resumen-total">
-          <div className="resumen-eyebrow">Recaudado (bruto)</div>
-          <div className="resumen-monto">${s.recaudado.toLocaleString("es-CL")}</div>
-          <div className="resumen-detalle">
-            <span><strong>{s.vendidas.toLocaleString("es-CL")}</strong> online con cartón</span>
-            <span><strong>{s.presenciales.toLocaleString("es-CL")}</strong> presenciales</span>
-            <span><strong>{personasPermitidas.toLocaleString("es-CL")}</strong> personas en total</span>
-            <span><strong>{s.reservadas}</strong> online en proceso de pago · sin tope</span>
-          </div>
-        </div>
-        {(["mercadopago", "efectivo", "pos"] as const).map((m) => (
-          <div className={`resumen-medio ${m}`} key={m}>
-            <div className="resumen-medio-titulo"><span className="muestra" aria-hidden="true" />{NOMBRE_MEDIO[m]}</div>
-            <div className="resumen-medio-monto">${(s.por_medio[m]?.monto ?? 0).toLocaleString("es-CL")}</div>
-            <div className="muted chico">{s.por_medio[m]?.entradas ?? 0} {m === "mercadopago" ? "entradas con cartón" : "personas"}</div>
-          </div>
-        ))}
-      </section>
-
-      <section className="stats" aria-label="Indicadores">
-        {indicadores.map((d) => (
-          <div className={d.tono ? `stat ${d.tono}` : "stat"} key={d.l}>
-            <div className="v">{d.v}</div>
-            <div className="l"><Icono nombre={d.icono} />{d.l}</div>
-          </div>
-        ))}
-      </section>
-
       <SeccionesAdmin
+        key={`${q}|${filtro ?? ""}|${seccion}|${rutFicha}`}
         q={q}
+        filtro={filtro}
+        seccion={seccion}
+        totalCompras={totalCompras}
+        pendientesRevision={pendientesRevision}
         rutFicha={rutFicha}
         compras={(compras || []) as FilaCompraAdmin[]}
         retenidas={(retenidas || []) as FilaCompraAdmin[]}
@@ -119,7 +100,36 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         periodoClave={`${venta.periodo.inicio}|${venta.periodo.termino}`}
         zona={zona}
         resumenVenta={`Estado actual: ${textoVenta[venta.estado]}.`}
-      />
+      >
+        <section className="resumen-admin" aria-label="Recaudación">
+          <div className="resumen-total">
+            <div className="resumen-eyebrow">Recaudado (bruto)</div>
+            <div className="resumen-monto">${s.recaudado.toLocaleString("es-CL")}</div>
+            <div className="resumen-detalle">
+              <span><strong>{s.vendidas.toLocaleString("es-CL")}</strong> online con cartón</span>
+              <span><strong>{s.presenciales.toLocaleString("es-CL")}</strong> presenciales</span>
+              <span><strong>{personasPermitidas.toLocaleString("es-CL")}</strong> personas en total</span>
+              <span><strong>{s.reservadas}</strong> online en proceso de pago · sin tope</span>
+            </div>
+          </div>
+          {(["mercadopago", "efectivo", "pos"] as const).map((m) => (
+            <div className={`resumen-medio ${m}`} key={m}>
+              <div className="resumen-medio-titulo"><span className="muestra" aria-hidden="true" />{NOMBRE_MEDIO[m]}</div>
+              <div className="resumen-medio-monto">${(s.por_medio[m]?.monto ?? 0).toLocaleString("es-CL")}</div>
+              <div className="muted chico">{s.por_medio[m]?.entradas ?? 0} {m === "mercadopago" ? "entradas con cartón" : "personas"}</div>
+            </div>
+          ))}
+        </section>
+
+        <section className="stats" aria-label="Indicadores">
+          {indicadores.map((d) => (
+            <div className="stat" key={d.l}>
+              <div className="v">{d.v}</div>
+              <div className="l"><Icono nombre={d.icono} />{d.l}</div>
+            </div>
+          ))}
+        </section>
+      </SeccionesAdmin>
     </main>
   );
 }

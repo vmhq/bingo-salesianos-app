@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { config } from "@/lib/config";
 import { db, estadisticas, type CompraConAlumno } from "@/lib/db";
 import { rangoDiaUtc } from "@/lib/periodo-venta";
+import { contar } from "@/lib/plural";
 import { precios } from "@/lib/precio";
 import { rolActual } from "@/lib/sesion";
 import { siteKeyCaptcha } from "@/lib/proteccion";
@@ -54,17 +55,17 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <div className="caja-tarjeta efectivo">
                 <div className="caja-titulo"><Icono nombre="billete" />Efectivo</div>
                 <div className="caja-monto">${ef.monto.toLocaleString("es-CL")}</div>
-                <div className="caja-detalle">{ef.entradas} personas · {ef.ventas} ventas</div>
+                <div className="caja-detalle">{contar(ef.entradas, "persona", "personas")} · {contar(ef.ventas, "venta", "ventas")}</div>
               </div>
               <div className="caja-tarjeta pos">
                 <div className="caja-titulo"><Icono nombre="tarjeta" />POS</div>
                 <div className="caja-monto">${pos.monto.toLocaleString("es-CL")}</div>
-                <div className="caja-detalle">{pos.entradas} personas · {pos.ventas} ventas</div>
+                <div className="caja-detalle">{contar(pos.entradas, "persona", "personas")} · {contar(pos.ventas, "venta", "ventas")}</div>
               </div>
               <div className="caja-tarjeta online">
                 <div className="caja-titulo"><Icono nombre="web" />Online hoy</div>
                 <div className="caja-monto">${mp.monto.toLocaleString("es-CL")}</div>
-                <div className="caja-detalle">{mp.entradas} entradas con cartón</div>
+                <div className="caja-detalle">{contar(mp.entradas, "entrada con cartón", "entradas con cartón")}</div>
               </div>
             </div>
             <p className="muted chico mt-12 mb-0">

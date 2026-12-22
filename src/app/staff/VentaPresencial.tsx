@@ -11,6 +11,7 @@ import { esFallido, usarCobroPoint, type ResultadoVenta } from "./usarCobroPoint
 import TerminalPoint from "./TerminalPoint";
 import { MAX_NOMBRE_OPERADOR, nombreOperador } from "@/lib/operador";
 import { esCursoValido } from "@/lib/cursos";
+import { contar, segun } from "@/lib/plural";
 import CampoRut from "../CampoRut";
 import Icono from "../Icono";
 import { notificar } from "../Notificaciones";
@@ -108,8 +109,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
 
     const ok = await confirmar({
       titulo: `Registrar $${total.toLocaleString("es-CL")} (${medio === "pos" ? "POS manual" : "Efectivo"})`,
-      descripcion: `¿Confirmas el registro de ${cantidad} entrada(s) presencial(es) por $${total.toLocaleString("es-CL")} en ${medio === "pos" ? "POS (manual)" : "efectivo"}?`,
-      aviso: ingresar ? `Se marcará el ingreso inmediato de ${cantidad} persona(s) (sin cartón).` : undefined,
+      descripcion: `¿Confirmas el registro de ${contar(cantidad, "entrada presencial", "entradas presenciales")} por $${total.toLocaleString("es-CL")} en ${medio === "pos" ? "POS (manual)" : "efectivo"}?`,
+      aviso: ingresar ? `Se marcará el ingreso inmediato de ${contar(cantidad, "persona", "personas")} (sin cartón).` : undefined,
       etiquetaConfirmar: "Registrar pago",
     });
     if (!ok) return;
@@ -156,10 +157,10 @@ export default function VentaPresencial({ precio }: { precio: number }) {
             </>
           )}
           <div className="mt-8 texto-grande">
-            {res.cantidad} entrada(s) presencial(es) · <strong>${res.monto.toLocaleString("es-CL")}</strong> · <Badge variant="secondary">{NOMBRE[res.medio]}</Badge>
+            {contar(res.cantidad, "entrada presencial", "entradas presenciales")} · <strong>${res.monto.toLocaleString("es-CL")}</strong> · <Badge variant="secondary">{NOMBRE[res.medio]}</Badge>
           </div>
           {res.ingresar && !res.duplicado ? (
-            <div className="exito"><Icono nombre="personas" />Pueden ingresar {res.cantidad} persona(s) · sin cartón</div>
+            <div className="exito"><Icono nombre="personas" />{segun(res.cantidad, "Puede", "Pueden")} ingresar {contar(res.cantidad, "persona", "personas")} · sin cartón</div>
           ) : !res.duplicado && (
             <div className="mt-12 izq">
               <Banner
@@ -207,7 +208,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
                   : cobro.estado === "cancelacion_solicitada" ? "Cancelación solicitada, esperando al POS…"
                   : "Enviando cobro al POS…"}
               </div>
-              <div className="mt-8">{cobro.cantidad} entrada(s) presencial(es){conAlumno && nombre ? ` · ${nombre}` : ""}</div>
+              <div className="mt-8">{contar(cobro.cantidad, "entrada presencial", "entradas presenciales")}{conAlumno && nombre ? ` · ${nombre}` : ""}</div>
               {cobro.estado === "esperando" && (
                 <p className="mt-8 mb-0">Si el cobro no aparece en el POS, presiona <strong>Actualizar</strong> o el <strong>botón verde</strong> del terminal.</p>
               )}

@@ -6,6 +6,7 @@ import { Banner } from "@cloudflare/kumo/components/banner";
 import { Button } from "@cloudflare/kumo/components/button";
 import { InlineCopyText } from "@cloudflare/kumo/components/inline-copy-text";
 import { MAX_NOMBRE_OPERADOR, nombreOperador } from "@/lib/operador";
+import { contar } from "@/lib/plural";
 import { formatearRut } from "@/lib/rut";
 import CampoRut from "../CampoRut";
 import Icono, { type NombreIcono } from "../Icono";
@@ -47,6 +48,12 @@ function tonoDe(estado: Resultado["estado"]): Clase | "info" {
   return estado === "acompanante" ? "info" : claseDe(estado);
 }
 
+/** true si el resultado se muestra debajo de los controles y no al lado */
+function enUnaColumna(resultado: HTMLElement | null, controles: HTMLElement | null): boolean {
+  if (!resultado || !controles) return false;
+  return resultado.getBoundingClientRect().top >= controles.getBoundingClientRect().bottom;
+}
+
 /** Contador con botones grandes, pensado para usar con una mano en la puerta */
 function Contador({ etiqueta, valor, max, onCambio }: {
   etiqueta: string; valor: number; max: number; onCambio: (n: number) => void;
@@ -55,7 +62,7 @@ function Contador({ etiqueta, valor, max, onCambio }: {
     <div className="fila-contador" role="group" aria-label={etiqueta}>
       <div>
         <div className="fila-contador-titulo">{etiqueta}</div>
-        <div className="muted chico">de {max} pendientes</div>
+        <div className="muted chico">de {contar(max, "pendiente", "pendientes")}</div>
       </div>
       <div className="contador">
         <button type="button" onClick={() => onCambio(Math.max(0, valor - 1))} aria-label={`Quitar: ${etiqueta}`}>−</button>
@@ -80,6 +87,10 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
   // Destello de pantalla completa con el color del resultado; la clave lo reinicia en cada lectura
   const [destello, setDestello] = useState<{ n: number; clase: Clase } | null>(null);
   const destellar = useCallback((clase: Clase) => setDestello((d) => ({ n: (d?.n ?? 0) + 1, clase })), []);
+  // En una columna (celular) el resultado queda bajo la cámara: cada lectura lo lleva a la vista
+  const [lectura, setLectura] = useState(0);
+  const resultado = useRef<HTMLDivElement>(null);
+  const controles = useRef<HTMLDivElement>(null);
   const lector = useRef<import("html5-qrcode").Html5Qrcode | null>(null);
   const ocupado = useRef(false);
   const operacion = useRef<string | null>(null);
@@ -98,6 +109,12 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (lectura === 0 || !enUnaColumna(resultado.current, controles.current)) return;
+    (document.activeElement as HTMLElement | null)?.blur(); // cierra el teclado del celular
+    resultado.current?.scrollIntoView({ block: "start" });
+  }, [lectura]);
 
   const consultar = useCallback(async (body: { codigo?: string; rut?: string }) => {
     if (ocupado.current) return;
@@ -135,6 +152,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       destellar("bad");
     } finally {
       setCargando(false);
+      setLectura((n) => n + 1);
     }
   }, [destellar, puesto]);
 
@@ -168,6 +186,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
     setRes(null); setError(""); setExito(""); setRut("");
     ocupado.current = false;
     try { lector.current?.resume(); } catch { /* */ }
+    if (enUnaColumna(resultado.current, controles.current)) controles.current?.scrollIntoView({ block: "start" });
   }
 
   async function registrar() {
@@ -184,8 +203,8 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       if (!r.ok || !data) throw new Error(data?.error || `Error del servidor (${r.status}). Reintenta.`);
       operacion.current = null;
       const partes = [];
-      if (cartones > 0) partes.push(`${cartones} cartón(es) entregado(s)`);
-      if (personas > 0) partes.push(`${personas} persona(s) ingresada(s)`);
+      if (cartones > 0) partes.push(contar(cartones, "cartón entregado", "cartones entregados"));
+      if (personas > 0) partes.push(contar(personas, "persona ingresada", "personas ingresadas"));
       const resumen = partes.join(" · ");
       setExito(resumen);
       notificar(resumen);
@@ -229,7 +248,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       </div>
 
       <div className="staff-cols">
-        <div className="staff-col card controles-escaner">
+        <div className="staff-col card controles-escaner" ref={controles}>
           <div className="campo-puesto">
             <label htmlFor="puesto">Tu nombre <span className="muted">(mínimo 3 letras)</span></label>
             <div className="en-linea">
@@ -277,7 +296,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
           </form>
         </div>
 
-        <div className="staff-col" aria-live="polite">
+        <div className="staff-col" aria-live="polite" ref={resultado}>
           {!res && !error && (
             <div className="espera">
               {cargando ? (
@@ -295,17 +314,15 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
               )}
             </div>
           )}
-          {error && (
+          {error && !res && (
             <Banner
               variant="error"
               icon={<Icono nombre="xCirculo" />}
               description={error}
               action={
-                !res ? (
-                  <Banner.Action onClick={siguiente}>
-                    {camara === "activa" ? "Reanudar escáner" : "Continuar"}
-                  </Banner.Action>
-                ) : undefined
+                <Banner.Action onClick={siguiente}>
+                  {camara === "activa" ? "Reanudar escáner" : "Continuar"}
+                </Banner.Action>
               }
             />
           )}
@@ -345,7 +362,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
                       </div>
                     </dl>
                     {a.presenciales > 0 && (
-                      <p className="muted chico mb-0">Incluye {a.presenciales} entrada(s) presencial(es) sin cartón</p>
+                      <p className="muted chico mb-0">Incluye {contar(a.presenciales, "entrada presencial", "entradas presenciales")} sin cartón</p>
                     )}
                     {res.estado === "acompanante" && (
                       <p className="mb-0">
@@ -365,13 +382,18 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
                     {a.personasPendientes > 0 && (
                       <Contador etiqueta="Personas que ingresan ahora" valor={personas} max={a.personasPendientes} onCambio={setPersonas} />
                     )}
-                    <button className="btn ok grande" onClick={registrar} disabled={!puesto || cargando || cartones + personas === 0} aria-busy={cargando}>
-                      {cargando ? "Registrando…" : "Registrar"}
-                    </button>
                   </div>
                 )}
                 {exito && <div className="exito"><Icono nombre="checkCirculo" />{exito}</div>}
-                <button className="btn sec" onClick={siguiente} disabled={cargando}>Siguiente persona<Icono nombre="flecha" /></button>
+                {error && <div className="error"><Icono nombre="xCirculo" />{error}</div>}
+              </div>
+              <div className="res-acciones">
+                {a && (a.pendientes > 0 || a.personasPendientes > 0) && (
+                  <button className="btn ok grande" onClick={registrar} disabled={!puesto || cargando || cartones + personas === 0} aria-busy={cargando}>
+                    {cargando ? "Registrando…" : "Registrar"}
+                  </button>
+                )}
+                <button className="btn sec grande" onClick={siguiente} disabled={cargando}>Siguiente<Icono nombre="flecha" /></button>
               </div>
             </section>
           )}

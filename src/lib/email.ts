@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { createHash } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { config } from "./config";
+import { contar } from "./plural";
 import { formatearRut } from "./rut";
 import { db, type ResumenAlumno, type TipoEntrada } from "./db";
 import { cuerpoResend, mensajeCloudflare, type Mensaje } from "./proveedores-correo";
@@ -56,11 +57,11 @@ export async function enviarCorreoEntrada(opts: {
     <p style="margin:0 0 18px;color:#666666">${esc(alumno.curso)} · RUT ${esc(formatearRut(alumno.rut))}</p>
     <table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 18px;text-align:left;font-size:14px">
       ${actualizado || opts.cantidadCompra <= 0 ? "" : `<tr><td style="padding:10px 0;border-top:1px solid #ebebeb;color:#666666">Esta compra</td>
-          <td style="padding:10px 0;border-top:1px solid #ebebeb;text-align:right;font-weight:600">${opts.cantidadCompra} ${opts.tipo === "ingreso" ? "entrada(s) presencial(es) · sin cartón" : "entrada(s) con cartón"}</td></tr>`}
+          <td style="padding:10px 0;border-top:1px solid #ebebeb;text-align:right;font-weight:600">${opts.tipo === "ingreso" ? `${contar(opts.cantidadCompra, "entrada presencial", "entradas presenciales")} · sin cartón` : contar(opts.cantidadCompra, "entrada con cartón", "entradas con cartón")}</td></tr>`}
       ${alumno.pagadas > 0 ? `<tr><td style="padding:10px 0;border-top:1px solid #ebebeb;color:#666666">Cartones</td><td style="padding:10px 0;border-top:1px solid #ebebeb;text-align:right;font-weight:600">${alumno.pagadas} (1 cartón para 2 personas)</td></tr>` : ""}
       ${alumno.presenciales > 0 ? `<tr><td style="padding:10px 0;border-top:1px solid #ebebeb;color:#666666">Entradas presenciales</td><td style="padding:10px 0;border-top:1px solid #ebebeb;text-align:right;font-weight:600">${alumno.presenciales} (1 persona c/u)</td></tr>` : ""}
       <tr><td style="padding:10px 0;border-top:1px solid #ebebeb;border-bottom:1px solid #ebebeb;color:#666666">Pueden ingresar</td>
-          <td style="padding:10px 0;border-top:1px solid #ebebeb;border-bottom:1px solid #ebebeb;text-align:right;font-weight:700">${personas} persona(s)</td></tr>
+          <td style="padding:10px 0;border-top:1px solid #ebebeb;border-bottom:1px solid #ebebeb;text-align:right;font-weight:700">${contar(personas, "persona", "personas")}</td></tr>
     </table>
     ${ev.fecha ? `<p style="margin:0 0 4px">📅 ${esc(ev.fecha)}</p>` : ""}
     ${ev.lugar ? `<p style="margin:0 0 16px">📍 ${esc(ev.lugar)}</p>` : ""}

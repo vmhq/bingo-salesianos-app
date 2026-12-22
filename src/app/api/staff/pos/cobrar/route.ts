@@ -1,3 +1,4 @@
+import { contar } from "@/lib/plural";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, registrarEvento, type Compra } from "@/lib/db";
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
     const orden = await crearOrdenPoint({
       compra,
       terminalId: compra.referencia,
-      descripcion: `Bingo: ${compra.cantidad} entrada(s) presencial(es)${compra.alumno_nombre ? ` - ${compra.alumno_nombre}` : ""}`,
+      descripcion: `Bingo: ${contar(compra.cantidad, "entrada presencial", "entradas presenciales")}${compra.alumno_nombre ? ` - ${compra.alumno_nombre}` : ""}`,
     });
     await db().vincularOrdenPoint(compra.id, orden.id);
     await registrarEvento("pos_cobrar", `ord:${orden.id}`, "orden_creada", { compra: compra.id, orden });

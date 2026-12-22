@@ -1,5 +1,7 @@
 // Módulo puro (sin server-only ni BD): lo usan el servidor y el panel de /admin.
 
+import { contar } from "./plural.ts";
+
 type CompraReembolso = {
   estado: string;
   medio_pago: string;
@@ -26,6 +28,6 @@ export function avisoEntradasUsadas(
   const cartones = alumno.pagadas - (c.tipo_entrada === "carton" ? c.cantidad : 0);
   const presenciales = alumno.presenciales - (c.tipo_entrada === "ingreso" ? c.cantidad : 0);
   if (alumno.entregadas <= cartones && alumno.ingresados <= cartones * 2 + presenciales) return null;
-  return `Este RUT ya usó entradas: ${alumno.entregadas} cartón(es) entregado(s) y ${alumno.ingresados} persona(s) ingresada(s). ` +
-    `Con el reembolso le quedarían ${cartones} cartón(es) y ${cartones * 2 + presenciales} persona(s) permitida(s). ¿Reembolsar de todos modos?`;
+  return `Este RUT ya usó entradas: ${contar(alumno.entregadas, "cartón entregado", "cartones entregados")} y ${contar(alumno.ingresados, "persona ingresada", "personas ingresadas")}. ` +
+    `Con el reembolso le quedarían ${contar(cartones, "cartón", "cartones")} y ${contar(cartones * 2 + presenciales, "persona permitida", "personas permitidas")}. ¿Reembolsar de todos modos?`;
 }

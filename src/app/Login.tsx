@@ -12,17 +12,21 @@ export default function Login({ titulo, captchaSiteKey }: { titulo: string; capt
     e.preventDefault();
     setError(""); setEnviando(true);
     const f = new FormData(e.currentTarget);
-    const res = await fetch("/api/staff/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: f.get("password"), captcha: f.get("cf-turnstile-response") || undefined }),
-    });
-    if (res.ok) window.location.reload();
-    else {
-      setError((await res.json().catch(() => ({}))).error || "Error");
-      setEnviando(false);
-      reiniciarCaptcha(); // el token del CAPTCHA es de un solo uso
+    let mensaje: string;
+    try {
+      const res = await fetch("/api/staff/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: f.get("password"), captcha: f.get("cf-turnstile-response") || undefined }),
+      });
+      if (res.ok) { window.location.reload(); return; }
+      mensaje = (await res.json().catch(() => ({}))).error || `Error del servidor (${res.status}). Reintenta.`;
+    } catch {
+      mensaje = "Sin conexión. Revisa tu internet y reintenta.";
     }
+    setError(mensaje);
+    setEnviando(false);
+    reiniciarCaptcha(); // el token del CAPTCHA es de un solo uso
   }
 
   return (

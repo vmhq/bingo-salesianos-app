@@ -176,8 +176,13 @@ export type ResultadoReembolso = {
 export type ResultadoIntentoLogin = "ok" | "bloqueado_ip" | "bloqueado_global";
 export type ResultadoReservaCorreo = "reservado" | "enviado" | "en_curso";
 
+/** Filtros de la lista de compras del panel, a los que llevan los indicadores del resumen. */
+export type FiltroCompras = "pendientes" | "sin_correo";
+
 export type DatosPanelAdmin = {
+  /** últimas 100 como máximo; `totalCompras` cuenta todas las que calzan */
   compras: CompraConAlumno[];
+  totalCompras: number;
   loginFallidos: number;
   retenidas: CompraConAlumno[];
   eventos: EventoPago[];

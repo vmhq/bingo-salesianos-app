@@ -17,19 +17,45 @@ export default function Formulario({
   const [cantidad, setCantidad] = useState(1);
   const [rut, setRut] = useState("");
   const [rutError, setRutError] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
-  // En móvil, una barra fija con el total y "Pagar" aparece mientras el botón principal no está en pantalla
+  const formulario = useRef<HTMLFormElement>(null);
+  const cajaError = useRef<HTMLDivElement>(null);
+  // En móvil, una barra fija con el total aparece mientras el botón principal no está en pantalla:
+  // lleva al formulario ("Comprar") y, una vez en él, permite pagar
   const boton = useRef<HTMLButtonElement>(null);
   const [botonVisible, setBotonVisible] = useState(true);
+  const [enFormulario, setEnFormulario] = useState(false);
 
   useEffect(() => {
     const b = boton.current;
-    if (!b || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setBotonVisible(e.isIntersecting));
-    io.observe(b);
-    return () => io.disconnect();
+    const f = formulario.current;
+    if (!b || !f || typeof IntersectionObserver === "undefined") return;
+    const ioBoton = new IntersectionObserver(([e]) => setBotonVisible(e.isIntersecting));
+    // "En el formulario" = ocupa la mitad superior de la pantalla
+    const ioFormulario = new IntersectionObserver(([e]) => setEnFormulario(e.isIntersecting), { rootMargin: "0px 0px -50% 0px" });
+    ioBoton.observe(b);
+    ioFormulario.observe(f);
+    return () => { ioBoton.disconnect(); ioFormulario.disconnect(); };
   }, []);
+
+  // Al volver atrás desde Mercado Pago el navegador puede restaurar la página con el botón aún ocupado
+  useEffect(() => {
+    const alVolver = (e: PageTransitionEvent) => { if (e.persisted) setEnviando(false); };
+    window.addEventListener("pageshow", alVolver);
+    return () => window.removeEventListener("pageshow", alVolver);
+  }, []);
+
+  // El error general queda junto al botón: si se pagó desde la barra fija, hay que llevarlo a la vista
+  useEffect(() => {
+    if (error) cajaError.current?.scrollIntoView({ block: "center" });
+  }, [error]);
+
+  /** Lleva a la persona al campo con problemas (el navegador lo desplaza a la vista al enfocarlo). */
+  function enfocar(id: string) {
+    document.getElementById(id)?.focus();
+  }
 
   function validarRut() {
     if (!rut) return;
@@ -38,14 +64,16 @@ export default function Formulario({
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError("");
+    setError(""); setEmailError("");
     const f = new FormData(e.currentTarget);
     if (!normalizarRut(String(f.get("rut")))) {
       setRutError("RUT no válido. Revisa el dígito verificador.");
+      enfocar("rut");
       return;
     }
     if (String(f.get("email")).trim().toLowerCase() !== String(f.get("email2")).trim().toLowerCase()) {
-      setError("Los correos no coinciden.");
+      setEmailError("Los correos no coinciden.");
+      enfocar("email2");
       return;
     }
     setEnviando(true);
@@ -78,15 +106,15 @@ export default function Formulario({
   const total = `$${(cantidad * precio).toLocaleString("es-CL")}`;
 
   return (
-    <form className="card elevada formulario-compra" onSubmit={enviar}>
+    <form className="card elevada formulario-compra" onSubmit={enviar} ref={formulario}>
       <h2><span className="paso-num" aria-hidden="true">1</span>Datos del alumno</h2>
       <label htmlFor="rut">RUT del alumno</label>
       <CampoRut
-        id="rut" name="rut" required value={rut} invalido={!!rutError}
+        id="rut" name="rut" required value={rut} invalido={!!rutError} descritoPor={rutError ? "rut-error" : undefined}
         onChange={(v) => { setRut(v); if (rutError && normalizarRut(v)) setRutError(""); }}
         onBlur={validarRut}
       />
-      {rutError && <div className="error">{rutError}</div>}
+      {rutError && <div className="error" id="rut-error" role="alert">{rutError}</div>}
       <label htmlFor="alumnoNombre">Nombre completo del alumno</label>
       <input id="alumnoNombre" name="alumnoNombre" required minLength={3} maxLength={100} />
       <label htmlFor="curso">Curso</label>
@@ -98,13 +126,17 @@ export default function Formulario({
       <div className="fila">
         <div>
           <label htmlFor="email">Correo (aquí llega el QR)</label>
-          <input id="email" name="email" type="email" required autoComplete="email" placeholder="nombre@correo.cl" />
+          <input id="email" name="email" type="email" required autoComplete="email" placeholder="nombre@correo.cl" onChange={() => setEmailError("")} />
         </div>
         <div>
           <label htmlFor="email2">Repite el correo</label>
-          <input id="email2" name="email2" type="email" required autoComplete="off" />
+          <input
+            id="email2" name="email2" type="email" required autoComplete="off" onChange={() => setEmailError("")}
+            aria-invalid={!!emailError || undefined} aria-describedby={emailError ? "email-error" : undefined}
+          />
         </div>
       </div>
+      {emailError && <div className="error" id="email-error" role="alert">{emailError}</div>}
       <label htmlFor="telefono">Teléfono <span className="muted">(opcional)</span></label>
       <input id="telefono" name="telefono" type="tel" maxLength={20} autoComplete="tel" placeholder="+56 9 ..." />
       <input className="oculto" name="sitio" tabIndex={-1} autoComplete="off" aria-hidden="true" />
@@ -130,7 +162,7 @@ export default function Formulario({
 
       <Captcha siteKey={captchaSiteKey} />
 
-      {error && <div className="error">{error}</div>}
+      {error && <div className="error" role="alert" ref={cajaError}>{error}</div>}
       <button className="btn verde" type="submit" disabled={enviando} aria-busy={enviando} ref={boton}>
         {enviando ? (
           "Redirigiendo a Mercado Pago…"
@@ -154,7 +186,13 @@ export default function Formulario({
           {cantidad} {cantidad === 1 ? "entrada" : "entradas"}
           <strong>{total}</strong>
         </div>
-        <button type="submit">Pagar<Icono nombre="flecha" /></button>
+        {enFormulario ? (
+          <button type="submit" key="pagar">Pagar<Icono nombre="flecha" /></button>
+        ) : (
+          <button type="button" key="comprar" onClick={() => formulario.current?.scrollIntoView({ block: "start" })}>
+            Comprar<Icono nombre="flecha" />
+          </button>
+        )}
       </div>
     </form>
   );

@@ -9,7 +9,7 @@ import Icono from "./Icono";
  * cuando el dígito verificador es válido. Funciona controlado (value + onChange) o no controlado.
  */
 export default function CampoRut({
-  value, onChange, onBlur, id, name, required, placeholder = "12.345.678-9", invalido, etiqueta,
+  value, onChange, onBlur, id, name, required, placeholder = "12.345.678-9", invalido, etiqueta, descritoPor,
 }: {
   value?: string;
   onChange?: (v: string) => void;
@@ -21,6 +21,8 @@ export default function CampoRut({
   invalido?: boolean;
   /** aria-label cuando no hay <label> asociado */
   etiqueta?: string;
+  /** id del mensaje de error asociado */
+  descritoPor?: string;
 }) {
   const [interno, setInterno] = useState("");
   const valor = value ?? interno;
@@ -39,6 +41,7 @@ export default function CampoRut({
         }}
         onBlur={onBlur}
         aria-invalid={invalido || undefined}
+        aria-describedby={descritoPor}
       />
       {valido && <span className="campo-ok"><Icono nombre="checkCirculo" etiqueta="RUT válido" /></span>}
     </div>
