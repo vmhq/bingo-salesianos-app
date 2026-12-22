@@ -43,12 +43,12 @@ export default function TablaVentasHoy({ ventas }: { ventas: CompraConAlumno[] }
         <Table.Body>
           {ventas.map((c) => (
             <Table.Row key={c.id}>
-              <Table.Cell>
+              <Table.Cell data-etiqueta="Hora">
                 {new Date(c.pagado_at!).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" })}
               </Table.Cell>
-              <Table.Cell>
+              <Table.Cell data-etiqueta="Alumno">
                 {c.alumnos ? (
-                  <div className="pila">
+                  <div className="pila sin-sangria">
                     <span>{c.alumnos.nombre}</span>
                     <span className="muted chico">
                       <InlineCopyText
@@ -66,9 +66,9 @@ export default function TablaVentasHoy({ ventas }: { ventas: CompraConAlumno[] }
                   <span className="muted">Sin alumno</span>
                 )}
               </Table.Cell>
-              <Table.Cell>{c.cantidad}</Table.Cell>
-              <Table.Cell>${c.monto.toLocaleString("es-CL")}</Table.Cell>
-              <Table.Cell>
+              <Table.Cell data-etiqueta="Personas">{c.cantidad}</Table.Cell>
+              <Table.Cell data-etiqueta="Monto">${c.monto.toLocaleString("es-CL")}</Table.Cell>
+              <Table.Cell data-etiqueta="Medio">
                 <div className="pila">
                   <Badge variant={varianteMedioPago(c.medio_pago)}>{NOMBRE_MEDIO[c.medio_pago] ?? c.medio_pago}</Badge>
                   {c.referencia && (
@@ -79,8 +79,8 @@ export default function TablaVentasHoy({ ventas }: { ventas: CompraConAlumno[] }
                   )}
                 </div>
               </Table.Cell>
-              <Table.Cell>
-                <div className="pila">
+              <Table.Cell data-etiqueta="Registró">
+                <div className="pila sin-sangria">
                   <span className="muted">{c.registrado_por?.replace(/^(admin|staff):?/, "") || "—"}</span>
                   {c.comprador_email && (
                     <Tooltip content={c.email_enviado_at ? "Correo enviado" : "Correo sin enviar"}>

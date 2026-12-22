@@ -7,6 +7,7 @@ import { Button } from "@cloudflare/kumo/components/button";
 import { Empty } from "@cloudflare/kumo/components/empty";
 import { InlineCopyText } from "@cloudflare/kumo/components/inline-copy-text";
 import { Table } from "@cloudflare/kumo/components/table";
+import { contar } from "@/lib/plural";
 import { motivoNoReembolsable } from "@/lib/reembolso";
 import { formatearRut, normalizarRut } from "@/lib/rut";
 import CampoRut from "../CampoRut";
@@ -245,14 +246,14 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
               <Banner
                 variant="alert"
                 icon={<Icono nombre="alerta" />}
-                title={`${retenidas.length} compra(s) con QR retenido`}
+                title={`${contar(retenidas.length, "compra", "compras")} con QR retenido`}
                 description={
                   <div>
                     <ul className="lista mt-8">
                       {retenidas.map((c) => (
                         <li key={c.id}>
                           <span>
-                            {c.comprador_nombre} · {c.comprador_email} · {c.cantidad} entrada(s) · ${c.monto.toLocaleString("es-CL")}
+                            {c.comprador_nombre} · {c.comprador_email} · {contar(c.cantidad, "entrada", "entradas")} · ${c.monto.toLocaleString("es-CL")}
                           </span>
                           <div className="kumo-acciones-fila mt-8">
                             <Button
@@ -338,11 +339,11 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
                 <Table.Body>
                   {ficha.compras.map((c) => (
                     <Table.Row key={c.id}>
-                      <Table.Cell>{new Date(c.created_at).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" })}</Table.Cell>
-                      <Table.Cell>{c.comprador_nombre}<br /><span className="muted">{c.comprador_email || "—"}</span></Table.Cell>
-                      <Table.Cell>{c.cantidad}</Table.Cell>
-                      <Table.Cell>${c.monto.toLocaleString("es-CL")}</Table.Cell>
-                      <Table.Cell>
+                      <Table.Cell data-etiqueta="Fecha">{new Date(c.created_at).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" })}</Table.Cell>
+                      <Table.Cell data-etiqueta="Comprador">{c.comprador_nombre}<br /><span className="muted">{c.comprador_email || "—"}</span></Table.Cell>
+                      <Table.Cell data-etiqueta="Cant.">{c.cantidad}</Table.Cell>
+                      <Table.Cell data-etiqueta="Monto">${c.monto.toLocaleString("es-CL")}</Table.Cell>
+                      <Table.Cell data-etiqueta="Estado">
                         <div className="pila">
                           <Badge variant={varianteEstadoCompra(c.estado)}>{c.estado}</Badge>
                           {c.mp_payment_id && (
@@ -356,7 +357,7 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
                           )}
                         </div>
                       </Table.Cell>
-                      <Table.Cell>
+                      <Table.Cell data-etiqueta="QR">
                         {c.estado !== "pagado" ? "—" : c.qr_retenido ? (
                           <Badge variant="warning">retenido</Badge>
                         ) : !c.comprador_email ? "—" : c.email_enviado_at ? (
@@ -365,7 +366,7 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
                           <Badge variant="error">sin enviar</Badge>
                         )}
                       </Table.Cell>
-                      <Table.Cell>
+                      <Table.Cell data-etiqueta="Acción">
                         {!motivoNoReembolsable(c) && (
                           <Button variant="secondary-destructive" size="xs" disabled={cargando} onClick={() => reembolsar(c)}>
                             Reembolsar

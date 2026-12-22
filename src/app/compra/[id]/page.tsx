@@ -7,6 +7,7 @@ import { correoVigente, qrVisibleEnRetorno } from "@/lib/correo";
 import { formatearRut } from "@/lib/rut";
 import { conciliarCompra, obtenerCompra, procesarPaymentDeCompra } from "@/lib/pagos";
 import { enCloudflareWorkers, ipDesdeCabeceras } from "@/lib/plataforma";
+import { segun } from "@/lib/plural";
 import { permitirPeticion } from "@/lib/proteccion";
 import Boleto from "../../Boleto";
 import Icono, { type NombreIcono } from "../../Icono";
@@ -103,7 +104,7 @@ export default async function CompraPage({
             titular={false}
             qrToken={alumno.qr_token}
             alumno={alumno}
-            datos={[{ valor: alumno.pagadas, texto: "entradas con este QR" }]}
+            datos={[{ valor: alumno.pagadas, texto: segun(alumno.pagadas, "entrada con este QR", "entradas con este QR") }]}
           >
             <p className="boleto-nota">
               {compra.email_enviado_at

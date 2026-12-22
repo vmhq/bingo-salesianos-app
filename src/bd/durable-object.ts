@@ -9,6 +9,7 @@ import type {
   DatosCrearCompra,
   DatosCrearCompraPos,
   DatosPanelAdmin,
+  FiltroCompras,
   DatosVentaPresencial,
   Estadisticas,
   FichaAlumno,
@@ -198,8 +199,8 @@ export class BingoDB extends DurableObject {
     return this.motor.ventasPresencialesDesde(desdeIso, limite);
   }
 
-  datosPanelAdmin(busqueda: string, desdeLoginIso: string, desdeEventosIso: string): DatosPanelAdmin {
-    return this.motor.datosPanelAdmin(busqueda, desdeLoginIso, desdeEventosIso);
+  datosPanelAdmin(busqueda: string, desdeLoginIso: string, desdeEventosIso: string, filtro?: FiltroCompras): DatosPanelAdmin {
+    return this.motor.datosPanelAdmin(busqueda, desdeLoginIso, desdeEventosIso, filtro);
   }
 
   fichaAlumno(rut: string): FichaAlumno | null {

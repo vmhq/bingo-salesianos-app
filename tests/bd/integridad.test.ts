@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { aplicarMigraciones, MIGRACIONES, VERSION_ESQUEMA } from "../../src/bd/esquema.ts";
 import { rangoDiaUtc } from "../../src/lib/periodo-venta.ts";
-import { compraPagada, crearBase, randomUUID, rutNuevo, type BasePrueba } from "./base.ts";
+import { compraOnline, compraPagada, crearBase, randomUUID, rutNuevo, type BasePrueba } from "./base.ts";
 
 let base: BasePrueba;
 before(() => { base = crearBase(); });
@@ -110,6 +110,31 @@ test("datosPanelAdmin filtra por RUT o correo sin permitir comodines LIKE ni err
     const porCorreo = local.motor.datosPanelAdmin("apoderado", hace1d, hace1d);
     assert.equal(porCorreo.compras.length, 1);
     assert.equal(porCorreo.compras[0].comprador_email, "apoderado_uno@ejemplo.cl");
+  } finally {
+    local.cerrar();
+  }
+});
+
+test("datosPanelAdmin informa el total y filtra pendientes y correos sin enviar", () => {
+  const local = crearBase();
+  try {
+    const hace1d = new Date(Date.now() - 86_400_000).toISOString();
+    for (let i = 0; i < 102; i++) compraOnline(local.motor, { rut: `${20_000_000 + i}-1`, email: `p${i}@ejemplo.cl` });
+    const sinCorreo = compraPagada(local.motor, { rut: "12345678-5", email: "falta@ejemplo.cl" });
+    const enviada = compraPagada(local.motor, { rut: "87654321-K", email: "listo@ejemplo.cl" });
+    local.motor.marcarCorreoEnviado(enviada.compraId);
+
+    const todas = local.motor.datosPanelAdmin("", hace1d, hace1d);
+    assert.equal(todas.compras.length, 100);
+    assert.equal(todas.totalCompras, 104);
+
+    const pendientes = local.motor.datosPanelAdmin("", hace1d, hace1d, "pendientes");
+    assert.equal(pendientes.totalCompras, 102);
+    assert.ok(pendientes.compras.every((c) => c.estado === "pendiente"));
+
+    const correos = local.motor.datosPanelAdmin("", hace1d, hace1d, "sin_correo");
+    assert.deepEqual(correos.compras.map((c) => c.id), [sinCorreo.compraId]);
+    assert.equal(local.motor.datosPanelAdmin("listo", hace1d, hace1d, "sin_correo").totalCompras, 0);
   } finally {
     local.cerrar();
   }

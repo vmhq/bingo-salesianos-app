@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { resumenPorToken } from "@/lib/db";
+import { segun } from "@/lib/plural";
 import Boleto from "../../Boleto";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +20,8 @@ export default async function EntradaPage({ params }: { params: Promise<{ token:
         qrToken={alumno.qr_token}
         alumno={alumno}
         datos={[
-          { valor: alumno.pagadas, texto: alumno.pagadas === 1 ? "entrada con cartón" : "entradas con cartón" },
-          { valor: pendientes, texto: "cartones por retirar" },
+          { valor: alumno.pagadas, texto: segun(alumno.pagadas, "entrada con cartón", "entradas con cartón") },
+          { valor: pendientes, texto: segun(pendientes, "cartón por retirar", "cartones por retirar") },
           { valor: `${alumno.ingresados}/${alumno.pagadas * 2 + alumno.presenciales}`, texto: "personas ingresadas" },
         ]}
       >

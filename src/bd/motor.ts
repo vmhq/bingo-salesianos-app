@@ -13,7 +13,9 @@ import type {
   Estadisticas,
   EventoPago,
   FichaAlumno,
+  FiltroCompras,
   MedioPago,
+  ParamSql,
   RespaldoBD,
   ResultadoCompraPos,
   ResultadoIntentoLogin,
@@ -1085,41 +1087,44 @@ export class MotorBingo {
 
   // ---------- Panel /admin y gestión atómica de alumnos ----------
 
-  datosPanelAdmin(busquedaRaw: string, desdeLoginIso: string, desdeEventosIso: string): DatosPanelAdmin {
+  datosPanelAdmin(
+    busquedaRaw: string,
+    desdeLoginIso: string,
+    desdeEventosIso: string,
+    filtro?: FiltroCompras,
+  ): DatosPanelAdmin {
     const busqueda = busquedaRaw.trim();
-    let comprasFilas: Record<string, unknown>[];
+    const condiciones: string[] = [];
+    const params: ParamSql[] = [];
 
     if (busqueda) {
       const limpio = busqueda.replace(/[^0-9kK]/g, "").toUpperCase();
       if (/^\d{6,9}[0-9K]?$/.test(limpio)) {
-        const prefijo = `${escaparLike(limpio.slice(0, -1))}%`;
-        comprasFilas = this.sql.exec<Record<string, unknown>>(
-          `${SELECT_COMPRA_CON_ALUMNO}
-           INNER JOIN alumnos a ON a.id = c.alumno_id
-           WHERE UPPER(a.rut) LIKE ? ESCAPE '\\'
-           ORDER BY c.created_at DESC
-           LIMIT 100`,
-          prefijo,
-        );
+        condiciones.push("UPPER(a.rut) LIKE ? ESCAPE '\\'");
+        params.push(`${escaparLike(limpio.slice(0, -1))}%`);
       } else {
-        const patron = `%${escaparLike(busqueda.replace(/[%_,()\\]/g, "")).toLowerCase()}%`;
-        comprasFilas = this.sql.exec<Record<string, unknown>>(
-          `${SELECT_COMPRA_CON_ALUMNO}
-           LEFT JOIN alumnos a ON a.id = c.alumno_id
-           WHERE LOWER(COALESCE(c.comprador_email, '')) LIKE ? ESCAPE '\\'
-           ORDER BY c.created_at DESC
-           LIMIT 100`,
-          patron,
-        );
+        condiciones.push("LOWER(COALESCE(c.comprador_email, '')) LIKE ? ESCAPE '\\'");
+        params.push(`%${escaparLike(busqueda.replace(/[%_,()\\]/g, "")).toLowerCase()}%`);
       }
-    } else {
-      comprasFilas = this.sql.exec<Record<string, unknown>>(
-        `${SELECT_COMPRA_CON_ALUMNO}
-         LEFT JOIN alumnos a ON a.id = c.alumno_id
+    }
+    // Mismas condiciones que los indicadores "pendientes" y "correos_fallidos" de estadisticas()
+    if (filtro === "pendientes") condiciones.push("c.estado = 'pendiente'");
+    if (filtro === "sin_correo") {
+      condiciones.push("c.estado = 'pagado' AND c.comprador_email IS NOT NULL AND c.email_enviado_at IS NULL AND c.qr_retenido = 0");
+    }
+    const desde = `LEFT JOIN alumnos a ON a.id = c.alumno_id
+         ${condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : ""}`;
+
+    const comprasFilas = this.sql.exec<Record<string, unknown>>(
+      `${SELECT_COMPRA_CON_ALUMNO}
+         ${desde}
          ORDER BY c.created_at DESC
          LIMIT 100`,
-      );
-    }
+      ...params,
+    );
+    const totalCompras = Number(
+      this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM compras c ${desde}`, ...params)[0]?.n ?? 0,
+    );
 
     const loginFallidos = Number(
       this.sql.exec<{ n: number }>(
@@ -1162,6 +1167,7 @@ export class MotorBingo {
 
     return {
       compras: comprasFilas.map(aCompraConAlumno),
+      totalCompras,
       loginFallidos,
       retenidas,
       eventos,

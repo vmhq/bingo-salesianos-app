@@ -1,3 +1,4 @@
+import { contar } from "@/lib/plural";
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
       const { liberadas } = await db().agregarCorreoAutorizado(alumno.id, d.email, "admin");
       let enviados = 0;
       for (const id of liberadas) if (await enviarCorreoCompra(id)) enviados++;
-      mensaje = `Correo autorizado.${liberadas.length ? ` ${liberadas.length} compra(s) liberada(s), ${enviados} QR enviado(s).` : ""}` +
+      mensaje = `Correo autorizado.${liberadas.length ? ` ${contar(liberadas.length, "compra liberada", "compras liberadas")}, ${contar(enviados, "QR enviado", "QR enviados")}.` : ""}` +
         // Un correo de un tercero que pagó primero con este RUT seguiría recibiendo el QR de toda la familia
         (previos.length ? ` Siguen autorizados: ${previos.join(", ")}. Si alguno no es de la familia, quítalo para invalidar su QR.` : "");
       break;
@@ -72,13 +73,13 @@ export async function POST(req: Request) {
         ? await enviarQrAutorizados(alumno.id, "qr-correo-quitado")
         : 0;
       mensaje = "Correo quitado, sus compras retenidas y el QR anterior invalidado." +
-        (enviados > 0 ? ` Se envió el QR nuevo a ${enviados} correo(s) autorizado(s) restante(s).` : "");
+        (enviados > 0 ? ` Se envió el QR nuevo a ${contar(enviados, "correo autorizado restante", "correos autorizados restantes")}.` : "");
       break;
     }
     case "regenerar_qr": {
       await db().regenerarQrAlumno(alumno.id, randomBytes(16).toString("hex"));
       const enviados = d.enviar ? await enviarQrAutorizados(alumno.id) : 0;
-      mensaje = `QR nuevo generado: el anterior ya no sirve.${d.enviar ? ` Enviado a ${enviados} correo(s) autorizado(s).` : ""}`;
+      mensaje = `QR nuevo generado: el anterior ya no sirve.${d.enviar ? ` Enviado a ${contar(enviados, "correo autorizado", "correos autorizados")}.` : ""}`;
       break;
     }
     case "reembolsar": {
